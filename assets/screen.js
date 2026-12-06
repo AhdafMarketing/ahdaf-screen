@@ -441,7 +441,9 @@ window.scrDiag = () => diag(); // the same check from the browser's own tools
 let verSeen = null, verReload = null;
 async function checkVersion() {
   try {
-    const v = (await (await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' })).text()).trim().slice(0, 40);
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return; // a missing file (a move in progress, say) is no reason to reload
+    const v = (await r.text()).trim().slice(0, 40);
     if (!v) return;
     if (!verSeen) verSeen = v;
     else if (v !== verSeen && !verReload) { note('new version ' + v + ', reloading in 11 min'); verReload = setTimeout(() => location.reload(), 11 * 60e3); }

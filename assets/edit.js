@@ -526,7 +526,7 @@ function attPanel(getStore, toast) {
    (a private GitHub repo) so any screen that opens the link gets it, and straight to the screens open right now. */
 function attVideoPanel(getStore, toast) {
   const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
-    name: 'شاشة المكتب - الفيديوهات', description: 'يرفع فيديوهات «المرفق» لمخزن ahdaf-screen-media', target_name: 'abdulrahmanalhussinan', expires_in: 'none', contents: 'write',
+    name: 'شاشة المكتب - الفيديوهات', description: 'يرفع فيديوهات «المرفق» لمخزن ahdaf-screen-media', target_name: 'AhdafMarketing', expires_in: 'none', contents: 'write',
   });
   const db = videoDB(topic);
   const locals = new Map(), urls = new Map(); // fingerprint → saved copy on this phone / its preview

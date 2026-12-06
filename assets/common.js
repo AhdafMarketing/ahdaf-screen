@@ -464,7 +464,7 @@ export function videoDB(topic) {
 /* ---------- the video store: a private GitHub repo, so a screen gets a video even if it was off when it was added ----------
    The panel uploads there; every screen downloads from there (and checks the fingerprint before showing anything).
    Its key travels on the board («gh»), locked with a key made from the board name: every screen of the board can use it. */
-export const MEDIA_REPO = 'abdulrahmanalhussinan/ahdaf-screen-media';
+export const MEDIA_REPO = 'AhdafMarketing/ahdaf-screen-media';
 export const MEDIA_API = `https://api.github.com/repos/${MEDIA_REPO}`;
 export const MEDIA_MAX = 95 * 1024 * 1024;
 // GitHub refuses one upload much over 32 MB, so a video goes up (and comes down) in pieces of 16 MB.
