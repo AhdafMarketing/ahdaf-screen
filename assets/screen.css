@@ -266,6 +266,12 @@ bdi{unicode-bidi:isolate}
 #attPage.doc>:not(#docBox):not(.switch):not(.docnav),#attPage.link>:not(#attSite):not(.switch){display:none}
 #attPage.doc #docBox,#attPage.link #attSite{display:block}
 #docBox img{position:absolute;display:block;animation:pageIn .25s ease-out both}
+#docBox .pic{position:absolute;inset:0;background:#0B0320;animation:picIn .8s ease both}
+#docBox .pic img{animation:none}
+#docBox .pic canvas{position:absolute;inset:-40px;width:2000px;height:1160px;opacity:.42}
+@keyframes picIn{from{opacity:0}}
+.pic-wait{position:absolute;inset:0;margin:0;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:44px;line-height:1.7;color:#D9C2FF}
+.docnav.one{display:none}
 @keyframes pageIn{from{opacity:.25}to{opacity:1}}
 .docnav{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:14px}
 .docnav .switch{position:relative;left:auto;bottom:auto;min-width:120px;justify-content:center}

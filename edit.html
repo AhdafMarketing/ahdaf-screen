@@ -118,7 +118,7 @@
 
   <section class="card eomc" id="attCard">
     <div class="card-h"><h2>المرفق</h2></div>
-    <p class="help">زر «المرفق» يطلع تحت يمين الشاشة أول ما تضيف شي هنا: صورة وكلام، أو فيديو، أو ملف PDF، أو رابط. اختر اللي تبيه، وافتحه على الشاشة من جوالك.</p>
+    <p class="help">زر «المرفق» يطلع تحت يمين الشاشة أول ما تضيف شي هنا: صورة وكلام، أو صور، أو فيديو، أو ملف PDF، أو رابط. اختر اللي تبيه، وافتحه على الشاشة من جوالك.</p>
     <div class="attnow" id="attNow" hidden>
       <span id="attNowK">في «المرفق» الآن</span><b id="attNowNm"></b>
       <button class="primary" id="attOpen" type="button">افتحه على الشاشة</button>
@@ -127,7 +127,7 @@
     <div class="eom-row">
       <div class="eom-ph sq"><img id="attImg" alt="" hidden><span id="attNone">ما فيه صورة</span></div>
       <div class="eom-act">
-        <p class="help">صورة مع عنوان وكلام، تبقى ثابتة على الشاشة لين تقفلها أنت أو أحد يضغط «رجوع».</p>
+        <p class="help">صورة وحدة مع عنوان وكلام، تبقى ثابتة على الشاشة لين تقفلها أنت أو أحد يضغط «رجوع».</p>
         <label class="primary sm up" for="attFile" id="attUp">أضف صورة</label>
         <input id="attFile" type="file" accept="image/*" hidden>
         <button class="link" id="attDel" type="button" hidden>شيل الصورة</button>
@@ -138,6 +138,14 @@
     <div class="f"><label for="attMsgIn">الكلام</label>
       <textarea id="attMsgIn" class="in" rows="3" maxlength="300" placeholder="اكتب الكلام اللي يطلع مع الصورة"></textarea></div>
     <button class="primary" id="attSave" type="button">انشر العنوان والكلام</button>
+    <div class="vlib">
+      <div class="vlib-h"><h3>الصور</h3><span id="pCnt"></span></div>
+      <p class="help">اختر صورة أو أكثر مرة وحدة. تطلع على الشاشة كاملة وتتبدل لحالها، وإذا ضغطت على صورة تطلع هي على الشاشة. خلّ الشاشة شغالة وقت ما تضيفها.</p>
+      <div class="ptiles" id="pTiles"></div>
+      <input id="picFile" type="file" accept="image/*" multiple hidden>
+      <button class="primary" id="picShow" type="button" hidden>اعرض الصور على الشاشة</button>
+      <button class="link" id="picClear" type="button" hidden>شيل كل الصور</button>
+    </div>
     <div class="vlib">
       <div class="vlib-h"><h3>الفيديوهات</h3><span>لين 3 فيديوهات</span></div>
       <p class="help">أضفها واضغط على اللي تبيه يصير في «المرفق»، ويشتغل على الشاشة كاملة. الفيديو يروح من جوالك للشاشة مباشرة، فخلّ الشاشة شغالة وقت ما تضيفه، وبعدها التحويل بينهم يصير على طول.</p>
@@ -163,11 +171,11 @@
       <div id="lkList"></div>
     </div>
     <div class="vstore">
-      <div id="vStoreOn" hidden><p class="vstore-ok">✓ المخزن مربوط: أي شاشة تفتح الرابط تجيب الفيديو أو الملف منه، حتى لو كانت مقفلة وقت ما أضفته.</p>
+      <div id="vStoreOn" hidden><p class="vstore-ok">✓ المخزن مربوط: أي شاشة تفتح الرابط تجيب الصور والفيديو والملف منه، حتى لو كانت مقفلة وقت ما أضفته.</p>
         <button class="link" id="vTokChange" type="button">غيّر المفتاح</button></div>
       <div id="vStoreOff">
-        <h4>مخزن الفيديوهات والملفات</h4>
-        <p class="help">عشان الفيديو أو الملف يطلع على كل الشاشات (مثل التلفزيون) حتى لو كانت مقفلة وقت ما أضفته، اربط المخزن مرة وحدة بمفتاح من GitHub:</p>
+        <h4>مخزن الصور والفيديوهات والملفات</h4>
+        <p class="help">عشان اللي تضيفه يطلع على كل الشاشات (مثل التلفزيون) حتى لو كانت مقفلة وقت ما أضفته، اربط المخزن مرة وحدة بمفتاح من GitHub:</p>
         <ol class="vsteps">
           <li>افتح <a id="vTokLink" target="_blank" rel="noopener">صفحة إنشاء المفتاح</a>.</li>
           <li>في <bdi dir="ltr">Repository access</bdi> اختر <bdi dir="ltr">Only select repositories</bdi>، وبعدها <bdi dir="ltr">ahdaf-screen-media</bdi>.</li>

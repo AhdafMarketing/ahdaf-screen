@@ -128,7 +128,7 @@ const PIECE = { eomc: /^eom-\d\d?$/, attc: /^att-\d\d?$/ };
 const HEAD_OF = { eomc: 'eom', attc: 'att' };
 const dim = (v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 4000);
 // One-of-a-kind items that stay until changed (not tied to a day).
-const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attl', 'attw', 'attr', 'gh']);
+const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attp', 'attl', 'attw', 'attr', 'gh']);
 export const VMAX = 200 * 1024 * 1024; // biggest video the panel sends
 export const VLIB = 3; // videos kept in «المرفق»; one of them is on the screen
 export const DLIB = 3; // PDF files kept in «المرفق»
@@ -136,6 +136,9 @@ export const LLIB = 6; // links kept in «المرفق»
 // A PDF travels as ready page pictures (the phone draws them), so any TV can show it: see packPages.
 export const PAGES_MT = 'application/x-ahdaf-pages';
 export const DOC_MAX = 300; // pages
+export const PMAX = 30; // photos kept in «المرفق» (shown one after the other)
+export const PICS = 'photos'; // how «attw» and «attr» name them
+const PIC_SZ = 5 * 1024 * 1024; // one photo (the panel makes them far smaller)
 const okUrl = (u) => typeof u === 'string' && u.length <= 600 && /^https:\/\/[^\s"'<>\\]+$/.test(u);
 function valid(it) {
   if (!it || typeof it.id !== 'string' || it.id.length > 40 || typeof it.v !== 'number') return false;
@@ -157,8 +160,11 @@ function valid(it) {
   // «المرفق» links: md in = inside the screen, out = the TV leaves the screen for the site (sites that refuse to be framed)
   if (it.x === 'attl') return /^attl-[1-6]$/.test(it.id) && (!!it.del || (/^[a-z0-9]{6,16}$/.test(it.lid) && okUrl(it.u)
     && typeof it.nm === 'string' && !!it.nm && it.nm.length <= 60 && (it.md === 'in' || it.md === 'out')));
+  // «المرفق» photos, all in one item: ph = their fingerprints one after the other, sz = their sizes. Each photo travels as its own file.
+  if (it.x === 'attp') return it.id === 'attp' && (!!it.del || (Array.isArray(it.sz) && it.sz.length >= 1 && it.sz.length <= PMAX
+    && it.sz.every((n) => Number.isInteger(n) && n > 0 && n <= PIC_SZ) && typeof it.ph === 'string' && it.ph.length === it.sz.length * 64 && /^[0-9a-f]+$/.test(it.ph)));
   // which file or link «المرفق» shows (none: the video, or the photo and words)
-  if (it.x === 'attw') return it.id === 'attw' && (!!it.del || ((it.k === 'doc' || it.k === 'link') && typeof it.r === 'string' && /^[a-z0-9]{6,64}$/.test(it.r)));
+  if (it.x === 'attw') return it.id === 'attw' && (!!it.del || ((it.k === 'doc' || it.k === 'link' || it.k === 'pics') && typeof it.r === 'string' && /^[a-z0-9]{6,64}$/.test(it.r)));
   // the phone as a remote: page open or not, and where in the file / how big the site
   if (it.x === 'attr') return it.id === 'attr' && (it.op === 0 || it.op === 1) && typeof it.r === 'string' && /^[a-z0-9]{0,64}$/.test(it.r)
     && Number.isInteger(it.pg) && it.pg >= 1 && it.pg <= DOC_MAX && (it.hf === 0 || it.hf === 1) && Number.isInteger(it.z) && it.z >= 0 && it.z <= 3
@@ -365,11 +371,18 @@ export function attText(store) {
   return e && !e.it.del ? e.it : null;
 }
 
-// the file or link «المرفق» shows now: { k: 'doc' | 'link', r, it }, or null
+// the saved photos, in order: [{ hs, sz, mt }]
+const photosIn = (it) => it.sz.map((sz, i) => ({ hs: it.ph.slice(i * 64, i * 64 + 64), sz, mt: 'image/jpeg' }));
+export function attPhotos(store) {
+  const e = store && store.map.get('attp');
+  return e && !e.it.del ? photosIn(e.it) : [];
+}
+// the photos, file or link «المرفق» shows now: { k: 'pics' | 'doc' | 'link', r, it }, or null
 export function attPick(store) {
   const w = store && store.map.get('attw');
   if (!w || w.it.del) return null;
   const { k, r } = w.it;
+  if (k === 'pics') { const n = attPhotos(store).length; return n && r === PICS ? { k, r, it: { nm: 'الصور', pt: '0'.repeat(n) } } : null; }
   const e = (k === 'doc' ? DOCS : LINKS).map((id) => store.map.get(id)).find((x) => x && !x.it.del && (k === 'doc' ? x.it.hs : x.it.lid) === r);
   return e ? { k, r, it: e.it } : null;
 }
@@ -391,9 +404,18 @@ export const DOCS = Array.from({ length: DLIB }, (_, i) => `attd-${i + 1}`);
 export const LINKS = Array.from({ length: LLIB }, (_, i) => `attl-${i + 1}`);
 export const FILES = [...VIDS, ...DOCS]; // everything that travels as a file
 export function fileHashes(store) {
-  if (!store || !FILES.some((id) => store.map.has(id))) return null;
-  return [...new Set(FILES.map((id) => store.map.get(id)).filter((e) => e && !e.it.del).map((e) => e.it.hs))];
+  if (!store || ![...FILES, 'attp'].some((id) => store.map.has(id))) return null;
+  return [...new Set([...FILES.map((id) => store.map.get(id)).filter((e) => e && !e.it.del).map((e) => e.it.hs), ...attPhotos(store).map((p) => p.hs)])];
 }
+// the file with this fingerprint: { hs, sz, mt, raw (the signed item that vouches for it) }, or null
+export function fileOf(store, hs) {
+  const e = FILES.map((id) => store.map.get(id)).find((e) => e && !e.it.del && e.it.hs === hs);
+  if (e) return { hs, sz: e.it.sz, mt: e.it.mt, raw: e.raw };
+  const p = attPhotos(store).find((p) => p.hs === hs);
+  return p ? { ...p, raw: store.map.get('attp').raw } : null;
+}
+// what a signed item lets through: a photo is named next to the item, the others are the item's own file
+export const fileIn = (it, hs) => (it.del ? null : it.x === 'attp' ? photosIn(it).find((p) => p.hs === hs) || null : it.x === 'attv' || it.x === 'attd' ? { hs: it.hs, sz: it.sz, mt: it.mt } : null);
 
 /* ---------- a PDF as page pictures: 'AHDP' + header length + header [{w,h,n}] + the JPEGs one after the other ---------- */
 export function packPages(pages) { // [{ w, h, blob }]
@@ -424,6 +446,11 @@ export function docStep(pos, pt, dir) {
   else if (pg > 1) { pg--; hf = halves(pg) ? 1 : 0; }
   return { ...pos, pg, hf };
 }
+// Photos go round: after the last one comes the first. For them z = 1 means they change by themselves.
+export const picStep = (pos, n, dir) => ({ ...pos, pg: ((Math.min(pos.pg, n) - 1 + dir + n) % n) + 1, hf: 0 });
+export const PIC_SECS = 8;
+// where a file, site or set of photos starts
+export const freshPos = (r) => ({ r, pg: 1, hf: 0, z: r === PICS ? 1 : 0, rl: 0 });
 
 /* ---------- links ---------- */
 export const SITE_ZOOM = [1, 1.25, 1.5, 2];
@@ -493,7 +520,7 @@ export function reach(peer, id, why = {}) {
   });
 }
 // one video over an open connection (panel → screen, or screen → screen); resolves with the screen's last word (ok / have / full / bad / lost …)
-export function pushVideo(c, raw, blob, onProg) {
+export function pushVideo(c, raw, blob, onProg, hs) { // hs: which photo, when raw is the photos' item
   return new Promise((res) => {
     let timer, started = false, over = false;
     const finish = (m) => { if (over) return; over = true; clearTimeout(timer); c.off('data', onData); c.off('close', onClose); res(m); };
@@ -525,7 +552,7 @@ export function pushVideo(c, raw, blob, onProg) {
     wait();
     c.on('close', onClose);
     c.on('data', onData);
-    try { c.send(JSON.stringify({ t: 'hi', raw })); } catch { finish({ t: 'lost' }); }
+    try { c.send(JSON.stringify({ t: 'hi', raw, hs })); } catch { finish({ t: 'lost' }); }
   });
 }
 // saved videos of a board, by fingerprint: { hs, mt, blob } (blob null: this screen can't play it)
@@ -580,7 +607,7 @@ export const MEDIA_MAX = 95 * 1024 * 1024;
 // GitHub refuses one upload much over 32 MB, so a video goes up (and comes down) in pieces of 16 MB.
 export const MEDIA_PART = 16 * 1024 * 1024;
 export const mediaParts = (sz) => Math.max(1, Math.ceil(sz / MEDIA_PART));
-export const mediaPath = (hs, mt, i) => `v/${hs}.${i}.${mt === PAGES_MT ? 'pages' : /webm/.test(mt || '') ? 'webm' : 'mp4'}`;
+export const mediaPath = (hs, mt, i) => `v/${hs}.${i}.${mt === PAGES_MT ? 'pages' : /^image\//.test(mt || '') ? 'jpg' : /webm/.test(mt || '') ? 'webm' : 'mp4'}`;
 const toB64 = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function boardKey(topic) {

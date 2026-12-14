@@ -1,6 +1,6 @@
 import { Store, ls, esc, okTopic, now, addDays, toMin, clock, fmtT, weekday, dayMonth, fullDate, hijri, dayLabel,
   durText, countText, endMin, byTime, typeOf, typeName, pairListen, DEPS, depName, isTask, isSched, taskVisible, taskText, eomPhoto, eomText, attPhoto, attText, quoteOf, themeNow,
-  verify, attVideo, attPick, fileHashes, videoDB, videoPeerId, VSLOTS, FILES, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js';
+  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -286,6 +286,7 @@ function showAttPage() {
   if (key === attPageKey) return;
   attPageKey = key;
   for (const m of ['vid', 'doc', 'link']) $('attPage').classList.toggle(m, m === mode);
+  $('attPage').classList.toggle('pics', mode === 'doc' && pick.k === 'pics');
   $('attSnd').hidden = mode !== 'vid';
   $('docNav').hidden = mode !== 'doc';
   if (mode !== 'link') closeSite();
@@ -326,14 +327,17 @@ const refNow = () => attPick(store)?.r || '';
 function posNow() {
   pos ||= ls.get(posKey(), null);
   const r = refNow();
-  return pos && pos.r === r ? pos : { r, pg: 1, hf: 0, z: 0, rl: 0 };
+  return pos && pos.r === r ? pos : freshPos(r);
 }
-function setPos(p) { pos = p; ls.set(posKey(), pos); if (page === 'att') { showDoc(); showSite(); } tellRemotes(); }
-function stepDoc(dir) { if (doc) setPos({ ...docStep(posNow(), doc.pt, dir) }); }
+function setPos(p, keep = true) { pos = p; if (keep) ls.set(posKey(), pos); if (page === 'att') { showDoc(); showSite(); } tellRemotes(); }
+function stepDoc(dir) { if (doc) setPos(doc.pics ? picStep(posNow(), doc.pics.length, dir) : docStep(posNow(), doc.pt, dir)); }
 async function syncDoc() {
   if (!store || !vdb) return;
   videoGC();
   const want = attPick(store);
+  if (!attPhotos(store).length && pos && pos.r === PICS && (pos.pg !== 1 || pos.z !== 1)) setPos(freshPos(PICS)); // all taken away: the next ones start from the first
+  if (want && want.k === 'pics') return syncPics();
+  picTimer(true);
   if (!want || want.k !== 'doc') { if (doc) { doc = null; docAt = ''; pagePics.clear(); $('docBox').textContent = ''; draw(); } return; }
   if ((doc && doc.hs === want.r) || docLoading === want.r) return;
   docLoading = want.r;
@@ -353,10 +357,13 @@ async function openDoc(it, blob, from) {
   videoGC();
 }
 const pagePics = new Map(); // page → decoded picture; the pages around the one showing are made ready ahead
+const pageKey = (i) => (doc.pics ? doc.pics[i - 1].hs : doc.hs + '/' + i);
 function pagePicture(i) {
-  const k = doc.hs + '/' + i;
+  const k = pageKey(i), d = doc;
   if (!pagePics.has(k)) pagePics.set(k, (async () => {
-    const im = new Image(), u = URL.createObjectURL(pagePic(doc.blob, doc.pages[i - 1]));
+    const blob = d.pics ? await picBlob(d.pics[i - 1].hs) : pagePic(d.blob, d.pages[i - 1]);
+    if (!blob) throw new Error('not here');
+    const im = new Image(), u = URL.createObjectURL(blob);
     im.src = u;
     try { await im.decode(); } finally { URL.revokeObjectURL(u); }
     return im;
@@ -365,26 +372,121 @@ function pagePicture(i) {
 }
 async function showDoc() {
   if (!doc || page !== 'att' || !$('attPage').classList.contains('doc')) return;
-  const p = posNow(), n = doc.pages.length;
+  const p = posNow(), n = doc.pics ? doc.pics.length : doc.pages.length;
   p.pg = Math.min(p.pg, n);
-  const at = [doc.hs, p.pg, p.hf, p.z].join('/');
+  const at = [doc.pics ? pageKey(p.pg) : doc.hs, p.pg, p.hf, p.z].join('/');
+  $('docNav').classList.toggle('one', n === 1 && !!doc.pics);
   $('docNo').textContent = `${p.pg} من ${n}`;
-  $('docPrev').disabled = p.pg === 1 && !p.hf;
-  $('docNext').disabled = p.pg === n && docStep(p, doc.pt, 1).hf === p.hf;
+  $('docPrev').disabled = !doc.pics && p.pg === 1 && !p.hf;
+  $('docNext').disabled = !doc.pics && p.pg === n && docStep(p, doc.pt, 1).hf === p.hf;
+  picTimer(at !== docAt);
   if (at === docAt) return;
   docAt = at;
-  const tok = ++docTok, d = doc, pg = d.pages[p.pg - 1];
+  const tok = ++docTok, d = doc, key = pageKey(p.pg), box = $('docBox');
   let im;
-  try { im = await pagePicture(p.pg); } catch { note('page ' + p.pg + ' would not open'); pagePics.delete(d.hs + '/' + p.pg); return; }
+  try { im = await pagePicture(p.pg); } catch (e) {
+    pagePics.delete(key);
+    const late = e.message === 'not here';
+    if (!late) note('page ' + p.pg + ' would not open');
+    if (tok !== docTok || doc !== d || !d.pics) return;
+    box.innerHTML = `<p class="pic-wait">${late ? 'الصورة في الطريق للشاشة، لحظات وتطلع' : 'ما انفتحت هذي الصورة'}</p>`;
+    if (late) { picOk.delete(key); syncPics(); }
+    return;
+  }
   if (tok !== docTok || doc !== d) return; // moved on meanwhile
+  const w0 = d.pics ? im.naturalWidth : d.pages[p.pg - 1].w, h0 = d.pics ? im.naturalHeight : d.pages[p.pg - 1].h;
   // whole page, or (enlarged) an upright page at about twice the screen's height: its top half, then its bottom half
-  const k = p.z === 1 && d.pt[p.pg - 1] === '1' ? Math.min(1920 / pg.w, 2100 / pg.h) : Math.min(1920 / pg.w, 1080 / pg.h);
-  const w = Math.round(pg.w * k), h = Math.round(pg.h * k);
+  const k = !d.pics && p.z === 1 && d.pt[p.pg - 1] === '1' ? Math.min(1920 / w0, 2100 / h0) : Math.min(1920 / w0, 1080 / h0);
+  const w = Math.round(w0 * k), h = Math.round(h0 * k);
   im.style.cssText = `width:${w}px;height:${h}px;left:${Math.round((1920 - w) / 2)}px;top:${h <= 1080 ? Math.round((1080 - h) / 2) : p.hf ? 1080 - h : 0}px`;
+  if (d.pics) showPic(im, w, h);
+  else if (box.firstChild !== im) { box.textContent = ''; box.append(im); }
+  const near = (d.pics ? [picStep(p, n, 1).pg, picStep(p, n, -1).pg] : [p.pg + 1, p.pg - 1]).filter((i) => i >= 1 && i <= n && (!d.pics || picOk.has(pageKey(i))));
+  for (const i of near) pagePicture(i).catch(() => {});
+  const stay = new Set([key, ...near.map(pageKey)]);
+  for (const key of [...pagePics.keys()]) if (!stay.has(key)) pagePics.delete(key);
+}
+
+/* ---------- «المرفق» photos: each one its own file, shown whole, one fading into the next ---------- */
+const picOk = new Set(), picMem = new Map(); // the ones here / those kept in memory only (no room to save them)
+const picBlob = async (hs) => picMem.get(hs) || (await vdb.get(hs))?.blob || null;
+let picRun = false, picAgain = false, picT = 0;
+async function syncPics() {
+  if (picRun) { picAgain = true; return; }
+  picRun = true;
+  try {
+    do { picAgain = false; await findPics(); } while (picAgain);
+  } finally { picRun = false; }
+}
+async function findPics() {
+  const list = attPhotos(store), used = new Set(list.map((p) => p.hs));
+  for (const hs of [...picMem.keys()]) if (!used.has(hs)) picMem.delete(hs);
+  for (const hs of [...picOk]) if (!used.has(hs)) picOk.delete(hs);
+  for (const p of list) if (!picOk.has(p.hs) && (await picBlob(p.hs))) picOk.add(p.hs);
+  putPics(list);
+  const miss = list.filter((p) => !picOk.has(p.hs));
+  if (!miss.length) return;
+  if (await mediaToken(store)) {
+    for (const p of miss) {
+      if (attPick(store)?.k !== 'pics') return;
+      const got = await fromStore(p);
+      if (got && got.blob) { await keepPic(p.hs, got.blob); putPics(attPhotos(store)); }
+    }
+  }
+  if (list.some((p) => !picOk.has(p.hs))) { pullSoon(); retrySoon(); }
+}
+async function keepPic(hs, blob) {
+  try { await vdb.put({ hs, mt: blob.type, blob }); } catch { note('no room to keep photo ' + hs.slice(0, 8)); picMem.set(hs, blob); }
+  picOk.add(hs);
+}
+// the photos as a «file» whose pages are the photos (nothing to show till the first one is here)
+function putPics(list) {
+  if (refNow() !== PICS || (!list.some((p) => picOk.has(p.hs)) && !(doc && doc.pics))) return;
+  const was = doc && doc.pics ? doc.pics[Math.min(posNow().pg, doc.pics.length) - 1]?.hs : null;
+  const same = doc && doc.pics && doc.pics.map((p) => p.hs).join() === list.map((p) => p.hs).join();
+  if (!same) {
+    doc = { hs: PICS, pics: list, pt: '0'.repeat(list.length), from: 'saved' };
+    const i = list.findIndex((p) => p.hs === was); // photos were added or taken away: stay on the one showing
+    if (i >= 0 && i + 1 !== posNow().pg) setPos({ ...posNow(), pg: i + 1 });
+    note(list.length + ' photos');
+  }
+  const cur = list[Math.min(posNow().pg, list.length) - 1];
+  if ($('docBox').querySelector('.pic-wait') && picOk.has(cur.hs)) docAt = ''; // the one it was waiting for
+  if (!same) draw();
+  showDoc(); tellRemotes();
+}
+// behind an upright or narrow photo: the photo itself, spread over the screen and dimmed
+function showPic(im, w, h) {
   const box = $('docBox');
-  if (box.firstChild !== im) { box.textContent = ''; box.append(im); }
-  for (const i of [p.pg + 1, p.pg - 1]) if (i >= 1 && i <= n) pagePicture(i).catch(() => {});
-  for (const key of [...pagePics.keys()]) { const [hs, i] = key.split('/'); if (hs !== d.hs || Math.abs(i - p.pg) > 1) pagePics.delete(key); }
+  let el = im.parentElement;
+  if (!el || !el.classList.contains('pic')) {
+    el = document.createElement('div');
+    el.className = 'pic';
+    if (w < 1900 || h < 1060) {
+      const c = document.createElement('canvas'), g = c.getContext('2d'), s = Math.max(76 / w, 48 / h);
+      c.width = 64; c.height = 36; // tiny, so blurring it costs the TV nothing
+      g.filter = 'blur(2.5px)';
+      g.drawImage(im, (64 - w * s) / 2, (36 - h * s) / 2, w * s, h * s);
+      el.append(c);
+    }
+    el.append(im);
+  }
+  if (box.lastChild === el) return;
+  const old = [...box.children].filter((x) => x !== el);
+  box.append(el);
+  setTimeout(() => { if (box.lastChild === el) old.forEach((x) => x.remove()); }, 900);
+}
+function picTimer(again) {
+  if (again) { clearTimeout(picT); picT = 0; }
+  if (picT || !doc || !doc.pics || doc.pics.length < 2 || posNow().z !== 1) return;
+  picT = setTimeout(() => {
+    picT = 0;
+    if (page !== 'att' || !doc || !doc.pics || posNow().z !== 1) return;
+    let to = posNow();
+    for (let i = 0; i < doc.pics.length; i++) { to = picStep(to, doc.pics.length, 1); if (picOk.has(doc.pics[to.pg - 1].hs)) break; } // skip any still on its way
+    setPos(to, false);
+    picTimer(false);
+  }, PIC_SECS * 1000);
 }
 $('docPrev').addEventListener('click', () => stepDoc(-1));
 $('docNext').addEventListener('click', () => stepDoc(1));
@@ -454,7 +556,7 @@ function applyRemote() {
 function tellRemotes() {
   if (!remotes.size || !store) return;
   const p = posNow();
-  const m = JSON.stringify({ t: 'st', op: page === 'att' ? 1 : 0, r: p.r, pg: p.pg, hf: p.hf, z: p.z, rl: p.rl, here: attPick(store)?.k === 'doc' ? !!doc && doc.hs === p.r : true });
+  const m = JSON.stringify({ t: 'st', op: page === 'att' ? 1 : 0, r: p.r, pg: p.pg, hf: p.hf, z: p.z, rl: p.rl, here: ['doc', 'pics'].includes(attPick(store)?.k) ? !!doc && doc.hs === p.r : true });
   if (m === lastTold) return;
   lastTold = m;
   for (const c of remotes) { try { c.send(m); } catch { remotes.delete(c); } }
@@ -506,7 +608,8 @@ let retryT;
 const retrySoon = () => { clearTimeout(retryT); retryT = setTimeout(() => { syncVideo(); syncDoc(); }, 2 * 60e3); };
 // the file «المرفق» needs now: the picked PDF, else the picked video
 const wantedHs = () => { const p = attPick(store); return p ? (p.k === 'doc' ? p.r : null) : attVideo(store)?.hs || null; };
-const usable = (blob) => (blob.type === PAGES_MT ? readPages(blob).then(Boolean) : canPlay(blob));
+const canSee = (blob) => createImageBitmap(blob).then((b) => { b.close(); return true; }, () => false);
+const usable = (blob) => (blob.type === PAGES_MT ? readPages(blob).then(Boolean) : /^image\//.test(blob.type) ? canSee(blob) : canPlay(blob));
 
 // drop saved videos nobody uses any more (never the one playing)
 let gcKey;
@@ -625,7 +728,7 @@ async function diag() {
   let est = null, saved = null;
   try { est = await navigator.storage.estimate(); } catch {}
   try { saved = want ? !!(await vdb.get(want.hs)) : null; } catch {}
-  return { t: 'diag', ver: 8, doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pages.length, from: doc.from }, pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
+  return { t: 'diag', ver: 9, doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
     vid: vid && { hs: vid.hs.slice(0, 8), from: vid.from }, want: want && want.hs.slice(0, 8),
     el: { t: +v.currentTime.toFixed(1), dur: +(v.duration || 0).toFixed(1), paused: v.paused, err: v.error && v.error.code, rs: v.readyState, ns: v.networkState, size: v.videoWidth + 'x' + v.videoHeight, muted: v.muted },
     est: est && { usedMB: Math.round(est.usage / 1e6), quotaMB: Math.round(est.quota / 1e6) },
@@ -666,7 +769,7 @@ async function pullMissing() {
   const missing = [];
   const tok = await mediaToken(store), sel = wantedHs();
   for (const hs of list) {
-    if ((vid && vid.hs === hs) || vidLoading === hs || (doc && doc.hs === hs) || docLoading === hs) continue; // playing it, or downloading it from the store now
+    if ((vid && vid.hs === hs) || vidLoading === hs || (doc && doc.hs === hs) || docLoading === hs || picMem.has(hs)) continue; // playing it, or downloading it from the store now
     if (hs !== sel && (tok || noRoom.has(hs))) continue; // the others come from the store when picked / can't be kept here anyway
     if (!(await vdb.get(hs))) missing.push(hs);
   }
@@ -717,14 +820,16 @@ function takeVideo(conn, said) {
     if (m.t === 'hi' && typeof m.raw === 'string') {
       let env, it;
       try { env = JSON.parse(m.raw); it = JSON.parse(env.p); } catch { return say({ t: 'no' }); }
-      if (!(await verify(env.p, env.s)) || (it.x !== 'attv' && it.x !== 'attd') || it.del) return say({ t: 'no' });
+      if (!(await verify(env.p, env.s))) return say({ t: 'no' });
+      const f = fileIn(it, m.hs);
+      if (!f) return say({ t: 'no' });
       await store.take(env); // the signed item may get here before ntfy brings it
       const cur = store.map.get(it.id);
-      if (!cur || cur.it.del || cur.it.hs !== it.hs) return say({ t: 'old' });
-      const saved = await vdb.get(it.hs);
+      if (!cur || !fileIn(cur.it, f.hs)) return say({ t: 'old' });
+      const saved = await vdb.get(f.hs);
       if (saved) { syncVideo(); syncDoc(); return say({ t: 'have', play: !!saved.blob }); }
-      if ((vid && vid.hs === it.hs) || (doc && doc.hs === it.hs)) return say({ t: 'have', play: true }); // showing it from memory
-      want = it; parts = []; got = mark = 0;
+      if ((vid && vid.hs === f.hs) || (doc && doc.hs === f.hs) || picMem.has(f.hs)) return say({ t: 'have', play: true }); // showing it from memory
+      want = { ...f, x: it.x, it }; parts = []; got = mark = 0;
       return say({ t: 'send' });
     }
     if (m.t === 'diag') return say(await diag());
@@ -740,11 +845,11 @@ function takeVideo(conn, said) {
     }
     // another screen of this board is missing a video this one has: hand it over (it checks the fingerprint itself)
     if (m.t === 'pull' && typeof m.hs === 'string') {
-      const e = FILES.map((id) => store.map.get(id)).find((e) => e && !e.it.del && e.it.hs === m.hs);
+      const e = fileOf(store, m.hs);
       const saved = e && (await vdb.get(m.hs));
-      const blob = (saved && saved.blob) || (e && vid && vid.hs === m.hs && vid.blob) || (e && doc && doc.hs === m.hs && doc.blob) || null; // kept here, or playing from memory
+      const blob = (saved && saved.blob) || (e && vid && vid.hs === m.hs && vid.blob) || (e && doc && doc.hs === m.hs && doc.blob) || (e && picMem.get(m.hs)) || null; // kept here, or playing from memory
       if (!blob) return say({ t: 'none' });
-      return pushVideo(conn, e.raw, blob, () => {});
+      return pushVideo(conn, e.raw, blob, () => {}, m.hs);
     }
     if (m.t === 'end' && want) {
       const it = want;
@@ -755,13 +860,14 @@ function takeVideo(conn, said) {
       const blob = new Blob([buf], { type: it.mt }); // one solid copy, not thousands of small received pieces
       // one this screen can't play is remembered as such (so it isn't sent again) but not shown
       const play = await usable(blob);
+      if (it.x === 'attp' && play) { await keepPic(it.hs, blob); syncDoc(); return say({ t: 'ok', play }); }
       try { await vdb.put({ hs: it.hs, mt: it.mt, blob: play ? blob : null }); }
       catch {
         // no room to keep it: still show it now if it is the one on the screen
         note('no room to keep ' + it.hs.slice(0, 8) + ' (' + Math.round(it.sz / 1e6) + ' MB)');
         noRoom.add(it.hs);
         if (!play || wantedHs() !== it.hs) return say({ t: 'full' });
-        if (it.x === 'attd') { if (!(doc && doc.hs === it.hs)) await openDoc(it, blob, 'memory'); return say({ t: 'ok', play }); }
+        if (it.x === 'attd') { if (!(doc && doc.hs === it.hs)) await openDoc(it.it, blob, 'memory'); return say({ t: 'ok', play }); }
         // already playing it: leave the player's copy alone (swapping it under the player made it go black later)
         if (!(vid && vid.hs === it.hs)) {
           if (vid) URL.revokeObjectURL(vid.url);

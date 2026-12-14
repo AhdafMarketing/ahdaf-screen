@@ -1,6 +1,6 @@
 import { Store, TYPES, ls, esc, okTopic, makeSigner, now, addDays, toMin, fromMin, clock, fmtT, weekday, dayMonth,
   dayLabel, countText, endMin, byTime, typeOf, typeName, pairSend, DEPS, depName, taskVisible, taskText, isSched, eomPhoto, eomText, attPhoto, attText, writtenQuote, autoQuote, themeSetting, MAXP,
-  attVideo, attVideos, attPick, attDocs, attLinks, fileHashes, FILES, PAGES_MT, DOC_MAX, packPages, readPages, pagePic, docStep, SITE_ZOOM, readLink, videoDB, videoPeerId, sha256hex, reach, pushVideo, VSLOTS,
+  attVideo, attVideos, attPick, attPhotos, attDocs, attLinks, fileHashes, fileOf, PICS, PMAX, picStep, freshPos, mediaGet, PAGES_MT, DOC_MAX, packPages, readPages, pagePic, docStep, SITE_ZOOM, readLink, videoDB, videoPeerId, sha256hex, reach, pushVideo, VSLOTS,
   MEDIA_API, MEDIA_MAX, MEDIA_PART, mediaParts, mediaPath, mediaToken, sealToken, ghHeaders, pullVideo } from './common.js';
 
 const $ = (id) => document.getElementById(id);
@@ -200,9 +200,9 @@ function start() {
   const tasks = taskPanel(() => store, toast);
   const eom = eomPanel(() => store, toast);
   const att = attPanel(() => store, toast);
-  const vidp = attFilesPanel(() => store, toast);
+  const vidp = attFilesPanel(() => store, toast, () => remote);
   const links = attLinksPanel(() => store, toast);
-  const remote = remotePanel(() => store, toast);
+  const remote = remotePanel(() => store, toast, vidp.at);
   const quote = quotePanel(() => store, toast);
   const look = themePanel(() => store, toast);
 
@@ -524,7 +524,7 @@ function attPanel(getStore, toast) {
   return { show };
 }
 
-// «المرفق» shows one thing: a picked file or link, else the picked video, else the photo and words
+// «المرفق» shows one thing: the photos, a picked file or link, else the picked video, else the photo and words
 async function pickAtt(st, k, r) {
   const w = st.map.get('attw'), v = st.map.get('attv');
   const on = w && !w.it.del;
@@ -564,26 +564,47 @@ async function makePages(file, onProg) {
   } finally { task.destroy(); }
 }
 
+/* ---------- photos for the whole screen: made to fit it, sharp, and light to send ---------- */
+const jpeg = (c, q) => new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('canvas'))), 'image/jpeg', q));
+async function makePic(file) { // → { blob, th }: the photo for the screen, and a small one for the panel
+  const url = URL.createObjectURL(file);
+  const c = document.createElement('canvas'), g = c.getContext('2d', { alpha: false });
+  try {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const w = img.naturalWidth, h = img.naturalHeight;
+    const put = (k, x = 0, y = 0) => { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w * k, h * k); };
+    const fit = Math.min(1, 1920 / w, 1080 / h), k = Math.max(240 / w, 240 / h);
+    c.width = Math.max(1, Math.round(w * fit)); c.height = Math.max(1, Math.round(h * fit));
+    put(fit);
+    let blob = await jpeg(c, 0.88);
+    if (blob.size > 1.2e6) blob = await jpeg(c, 0.76);
+    c.width = c.height = 240;
+    put(k, (240 - w * k) / 2, (240 - h * k) / 2);
+    return { blob, th: await jpeg(c, 0.8) };
+  } finally { URL.revokeObjectURL(url); c.width = c.height = 1; }
+}
+const picCount = (n) => (n === 1 ? 'صورة وحدة' : n === 2 ? 'صورتين' : n <= 10 ? `${n} صور` : `${n} صورة`);
+
 /* ---------- «المرفق» files. Videos: up to 3 saved, one tap picks the one «المرفق» shows. PDF files: the same, as attd-1…3 ----------
    attv-1…3 = the saved videos (fingerprints only), attv = the one shown. Each file goes to the video store
    (a private GitHub repo) so any screen that opens the link gets it, and straight to the screens open right now. */
-function attFilesPanel(getStore, toast) {
+function attFilesPanel(getStore, toast, getRemote) {
   const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new?' + new URLSearchParams({
     name: 'شاشة المكتب - الفيديوهات', description: 'يرفع فيديوهات «المرفق» لمخزن ahdaf-screen-media', target_name: 'AhdafMarketing', expires_in: 'none', contents: 'write',
   });
   const db = videoDB(topic);
   const locals = new Map(), urls = new Map(); // fingerprint → saved copy on this phone / its preview
-  let shownKey, statusDoc = false, act = 0, syncAct = 0, pickSlot = 0, docSlot = 0, making = false, running = null, again = false, why = null, migrated = false, checked = false;
+  let shownKey, statusDoc = false, act = 0, syncAct = 0, pickSlot = 0, docSlot = 0, picNow = 0, fetched = false, making = false, running = null, again = false, why = null, migrated = false, checked = false;
   let cloud = new Set(), hasTok = null; // fingerprints in the store / is the store linked
   const mb = (n) => `${Math.max(1, Math.round(n / 1048576))} ميقا`;
   const name = (n) => (n ? `فيديو ${n}` : 'الفيديو');
-  // the progress box sits under the videos or under the PDF files, whichever it is about
+  // the progress box sits under the photos ('p'), the PDF files (true) or the videos, whichever it is about
   const status = (text, frac, retry, doc) => { act++; put(text, frac, retry, doc); };
   // a transfer that started before the person's latest action must not write over what that action says
   const syncStatus = (...m) => { if (syncAct === act) put(...m); };
   const put = (text, frac, retry = false, doc = statusDoc) => {
     statusDoc = doc;
-    const under = $(doc ? 'dTiles' : 'vTiles'), box = $('attVidProg');
+    const under = $(doc === 'p' ? 'pTiles' : doc ? 'dTiles' : 'vTiles'), box = $('attVidProg');
     if (under.nextElementSibling !== box) under.after(box);
     box.hidden = !text;
     $('attVidSt').textContent = text || '';
@@ -600,7 +621,7 @@ function attFilesPanel(getStore, toast) {
   $('vTokLink').href = TOKEN_URL;
 
   async function show() {
-    const st = getStore(), sel = attVideo(st), L = lib(), P = docs(), pick = attPick(st);
+    const st = getStore(), sel = attVideo(st), L = lib(), P = docs(), pick = attPick(st), pics = attPhotos(st);
     // a board from the one-video version: its video becomes «فيديو 1»
     if (sel && sel.n === undefined && !L.some(Boolean) && !migrated) {
       migrated = true;
@@ -608,7 +629,7 @@ function attFilesPanel(getStore, toast) {
       await st.publish({ ...itemOf(sel), id: 'attv', n: 1 });
       return;
     }
-    for (const e of [...L, ...P]) if (e && !locals.has(e.it.hs)) { const v = await db.get(e.it.hs); if (v && v.blob) locals.set(v.hs, v); }
+    for (const hs of [...L, ...P].map((e) => e && e.it.hs).concat(pics.map((p) => p.hs))) if (hs && !locals.has(hs)) { const v = await db.get(hs); if (v && v.blob) locals.set(v.hs, v); }
     const list = fileHashes(st);
     if (list && !making) {
       db.keep(list);
@@ -617,7 +638,7 @@ function attFilesPanel(getStore, toast) {
     }
     const tok = await mediaToken(st);
     if (!!tok !== hasTok) { hasTok = !!tok; $('vStoreOn').hidden = !tok; $('vStoreOff').hidden = !!tok; }
-    const key = JSON.stringify([L.map((e) => e && e.it.hs), P.map((e) => e && e.it.hs), sel && sel.hs, pick && pick.r, [...locals.keys()], [...cloud]]);
+    const key = JSON.stringify([L.map((e) => e && e.it.hs), P.map((e) => e && e.it.hs), sel && sel.hs, pick && pick.r, [...locals.keys()], [...cloud], pics.map((p) => p.hs)]);
     if (key === shownKey) return;
     shownKey = key;
     $('vTiles').innerHTML = L.map((e, i) => {
@@ -646,8 +667,21 @@ function attFilesPanel(getStore, toast) {
         + `<span class="vt-tag">${on ? '✓ في المرفق' : 'اختره'}</span></button><div class="vt-nm">${esc(e.it.nm)}</div>`
         + `<div class="vt-foot"><span class="vt-cnt">${count(e.it.pt.length)}</span><button class="vt-del" type="button" data-del="${n}">شيل</button></div></div>`;
     }).join('');
+    $('pTiles').innerHTML = (pics.length < PMAX ? '<div class="pt"><button class="vt-add" type="button" data-add="1"><b>+</b><span>أضف صور</span></button></div>' : '')
+      + pics.map((p, i) => {
+        const loc = locals.get(p.hs);
+        if (loc && !urls.has(p.hs)) urls.set(p.hs, URL.createObjectURL(loc.th || loc.blob));
+        const u = urls.get(p.hs);
+        return `<div class="pt"><button class="pt-pick" type="button" data-pic="${i + 1}" aria-label="اعرض الصورة ${i + 1}">${u ? `<img src="${u}" alt="">` : `<i>${i + 1}</i>`}</button>`
+          + `<button class="pt-x" type="button" data-del="${p.hs}" aria-label="شيل الصورة ${i + 1}"></button></div>`;
+      }).join('');
+    $('pCnt').textContent = pics.length ? `${picCount(pics.length)} من ${PMAX}` : `لين ${PMAX} صورة`;
+    $('picShow').hidden = !pics.length;
+    $('picClear').hidden = pics.length < 2;
+    ring();
+    if (!fetched && pics.some((p) => !locals.has(p.hs))) { fetched = true; setTimeout(getPics, 2500); }
     // once per visit: the store and every open screen get whatever they are missing (say the TV was off when it was added)
-    if (!checked && (locals.size || tok) && (L.some(Boolean) || P.some(Boolean))) { checked = true; setTimeout(() => sync({ kind: 'auto' }), 1500); }
+    if (!checked && (locals.size || tok) && (L.some(Boolean) || P.some(Boolean) || pics.length)) { checked = true; setTimeout(() => sync({ kind: 'auto' }), 1500); }
   }
 
   $('vTiles').addEventListener('click', async (ev) => {
@@ -736,6 +770,88 @@ function attFilesPanel(getStore, toast) {
             : 'ما قدرت أقرأ الملف. تأكد إنه PDF سليم وجرب مرة ثانية');
     } finally { making = false; }
   });
+
+  /* photos */
+  // which one is on the screen now (0: none)
+  const ring = () => { [...$('pTiles').querySelectorAll('.pt-pick')].forEach((b) => b.parentElement.classList.toggle('on', +b.dataset.pic === picNow)); };
+  const at = (n) => { if (n !== picNow) { picNow = n; ring(); } };
+  // photos added from another phone: their pictures come from the store or from an open screen
+  async function getPics() {
+    const st = getStore(), need = attPhotos(st).filter((p) => !locals.has(p.hs)).map((p) => ({ ...p, topic }));
+    const tok = await mediaToken(st);
+    if (tok) for (const j of need) { try { const b = await mediaGet(tok, j.hs, j.mt, j.sz); if (b && (await sha256hex(await b.arrayBuffer())) === j.hs) j.blob = b; } catch {} }
+    const left = need.filter((j) => !j.blob);
+    if (left.length) { try { await fetchFromScreens(left, () => {}); } catch {} }
+    for (const j of need) {
+      if (!j.blob) continue;
+      try { const loc = { hs: j.hs, mt: j.mt, blob: j.blob, th: (await makePic(j.blob)).th }; locals.set(j.hs, loc); await db.put(loc); } catch {}
+    }
+    show();
+  }
+  async function showPics(pg, z) {
+    const st = getStore();
+    if (attPick(st)?.k !== 'pics') await pickAtt(st, 'pics', PICS);
+    getRemote().go({ op: 1, pg, hf: 0, z });
+  }
+  const publishPics = (list) => getStore().publish(list.length ? { id: 'attp', x: 'attp', ph: list.map((p) => p.hs).join(''), sz: list.map((p) => p.sz) } : { id: 'attp', x: 'attp', del: 1 });
+  $('picShow').onclick = () => showPics(1, 1);
+  $('pTiles').addEventListener('click', async (ev) => {
+    const b = ev.target.closest('button');
+    if (!b) return;
+    if (b.dataset.add) return making ? toast('لحظة، فيه ملف ينجهز') : $('picFile').click();
+    if (b.dataset.pic) return showPics(+b.dataset.pic, 0); // the one he tapped stays until he moves on
+    if (!confirm('تشيل هذي الصورة؟')) return;
+    const left = attPhotos(getStore()).filter((p) => p.hs !== b.dataset.del);
+    status('', null, false, 'p');
+    if (!left.length && attPick(getStore())?.k === 'pics') await pickAtt(getStore(), null);
+    await publishPics(left);
+    toast('انشالت الصورة');
+    sync({ kind: 'auto' });
+  });
+  $('picClear').onclick = async () => {
+    if (!confirm(`تشيل كل الصور (${picCount(attPhotos(getStore()).length)})؟`)) return;
+    status('', null, false, 'p');
+    if (attPick(getStore())?.k === 'pics') await pickAtt(getStore(), null);
+    await publishPics([]);
+    toast('انشالت الصور');
+    sync({ kind: 'auto' });
+  };
+  $('picFile').addEventListener('change', async (ev) => {
+    const files = [...(ev.target.files || [])];
+    ev.target.value = '';
+    if (!files.length || making) return;
+    const say = (text, frac) => status(text, frac, false, 'p');
+    const room = PMAX - attPhotos(getStore()).length, over = Math.max(0, files.length - room);
+    if (room < 1) return toast(`عندك ${PMAX} صورة، شيل اللي ما تحتاجه وأضف`);
+    const take = files.slice(0, room), add = [];
+    let bad = 0, twice = 0;
+    making = true;
+    try {
+      for (let i = 0; i < take.length; i++) {
+        say(take.length > 1 ? `يجهّز الصور: ${i + 1} من ${take.length}` : 'يجهّز الصورة…', i / take.length);
+        try {
+          const { blob, th } = await makePic(take[i]), hs = await sha256hex(await blob.arrayBuffer());
+          if (add.some((p) => p.hs === hs) || attPhotos(getStore()).some((p) => p.hs === hs)) { twice++; continue; }
+          const loc = { hs, mt: 'image/jpeg', blob, th };
+          locals.set(hs, loc);
+          try { await db.put(loc); } catch {} // no room on the phone: still fine for this visit
+          add.push({ hs, sz: blob.size });
+        } catch { bad++; }
+      }
+      if (!add.length) {
+        making = false;
+        return say(bad ? 'ما قدرت أقرأ الصورة. جرب صورة ثانية' : 'هذي الصورة موجودة عندك');
+      }
+      if (!attPhotos(getStore()).length) getRemote().fresh();
+      await publishPics([...attPhotos(getStore()), ...add].slice(0, PMAX));
+      if (attPick(getStore())?.k !== 'pics') await pickAtt(getStore(), 'pics', PICS);
+      const left = [over && `${picCount(over)} زيادة عن ${PMAX} ما انضافت`, bad && `${picCount(bad)} ما قدرت أقرأها`, twice && `${picCount(twice)} موجودة من قبل`].filter(Boolean);
+      if (left.length) toast(left.join('، '));
+      making = false;
+      await show();
+      sync({ kind: 'add', hs: add[0].hs });
+    } catch { say('ما قدرت أضيف الصور، جرب مرة ثانية'); } finally { making = false; }
+  });
   $('attVidRetry').onclick = () => sync({ kind: 'retry' });
 
   // the store's key: checked, then put on the board locked (only this board's screens and panels can open it)
@@ -802,14 +918,16 @@ function attFilesPanel(getStore, toast) {
     if (sel && !sel.it.del) jobs.push({ n: slotOf(sel.it.hs) || sel.it.n, hs: sel.it.hs, raw: sel.raw });
     lib().forEach((e, i) => { if (e && !jobs.some((j) => j.hs === e.it.hs)) jobs.push({ n: i + 1, hs: e.it.hs, raw: e.raw }); });
     for (const e of docs()) if (e) jobs[pick && pick.r === e.it.hs ? 'unshift' : 'push']({ hs: e.it.hs, raw: e.raw });
-    for (const j of jobs) j.nm = label(j.hs, j.n);
+    const pics = attPhotos(st).map((p, i, all) => ({ hs: p.hs, raw: st.map.get('attp').raw, pic: i + 1, of: all.length, nm: 'الصور' }));
+    jobs[pick && pick.k === 'pics' ? 'unshift' : 'push'](...pics);
+    for (const j of jobs) j.nm ||= label(j.hs, j.n);
     for (const j of jobs) { const l = locals.get(j.hs) || (await db.get(j.hs)); j.blob = l && l.blob ? l.blob : null; }
     const tok = await mediaToken(st);
     let r = { tvs: 0, res: [] };
     // with the store linked every screen downloads from it; without it, straight to the screens open now
     if (jobs.length && !tok) {
       if (!quiet) syncStatus('يدوّر على الشاشة…', 0);
-      try { r = await sendVideos(topic, jobs, (j, f) => syncStatus(f < 1 ? `جاري إرسال ${j.nm} للشاشة ${Math.floor(f * 100)}%` : `الشاشة تتأكد من ${j.nm}…`, f)); } catch {}
+      try { r = await sendVideos(topic, jobs, (j, f) => (j.pic ? syncStatus(`جاري إرسال الصور للشاشة: ${j.pic} من ${j.of}`, (j.pic - 1 + f) / j.of) : syncStatus(f < 1 ? `جاري إرسال ${j.nm} للشاشة ${Math.floor(f * 100)}%` : `الشاشة تتأكد من ${j.nm}…`, f))); } catch {}
     }
     let c = null;
     if (tok) {
@@ -823,27 +941,30 @@ function attFilesPanel(getStore, toast) {
       : 'ما قدرت أحفظه في المخزن. تأكد من النت واضغط «أرسلها مرة ثانية»', null, true);
     const bad = find((m) => m.t === 'lost' || m.t === 'bad');
     if (bad >= 0 && !c) return syncStatus(`انقطع إرسال ${jobs[bad].nm}. تأكد من الواي فاي واضغط «أرسلها مرة ثانية»`, null, true);
+    if (!c && r.tvs && jobs.some((j, i) => j.pic && (r.res[i] || []).some((m) => m.t === 'no'))) return syncStatus('الشاشة لسا على النسخة القديمة. حدّث صفحتها واضغط «أرسلها مرة ثانية»', null, true);
     const full = find((m) => m.t === 'full');
     if (full >= 0 && !c) return syncStatus(`الشاشة ما فيها مساحة لـ ${jobs[full].nm}، جرب مقطع أصغر أو شيل واحد من الفيديوهات`);
     const noPlay = find((m) => (m.t === 'ok' || m.t === 'have') && !m.play);
+    if (noPlay >= 0 && jobs[noPlay].pic) return syncStatus(`الصورة ${jobs[noPlay].pic} ما قدرت الشاشة تفتحها. شيلها وأضفها من جديد`);
     if (noPlay >= 0 && docOf(jobs[noPlay].hs)) return syncStatus(`${jobs[noPlay].nm} وصل للشاشة، بس ما قدرت تفتحه. شيله وأضفه من جديد`);
     if (noPlay >= 0) return syncStatus(`${jobs[noPlay].nm} وصل للشاشة، بس الشاشة ما تقدر تشغّل نوعه. جرب مقطع MP4 (إعداد الكاميرا «الأكثر توافقًا» في الآيفون)`);
-    if (c && c.missing.length && !quiet) return syncStatus(`${c.missing[0]} مو على هذا الجهاز عشان أحفظه في المخزن. أضفه من جديد من هنا`);
+    if (c && c.missing.length && !quiet) return syncStatus(`فيه ملفات مو على هذا الجهاز عشان أحفظها في المخزن: ${c.missing[0]}. أضفها من جديد من هنا`);
     const sent = find((m) => m.t === 'ok') >= 0 || (c && c.uploaded.length);
     if (quiet && !sent) return syncStatus('');
-    const tip = $('rc').hidden ? ' اضغط «افتحه على الشاشة» فوق' : ''; // already open: nothing to press
-    const nowHs = attPick(st) ? attPick(st).r : attVideo(st)?.hs, onScreen = jobs.find((j) => j.hs === nowHs) || null;
+    const tip = !$('rc').hidden ? '' : pick && pick.k === 'pics' ? ' اضغط «اعرض الصور على الشاشة»' : ' اضغط «افتحه على الشاشة» فوق'; // already open: nothing to press
+    const nowHs = attPick(st) ? attPick(st).r : attVideo(st)?.hs, onScreen = jobs.find((j) => (nowHs === PICS ? j.pic : j.hs === nowHs)) || null;
     const addHs = reason && reason.kind === 'add' ? reason.hs || lib()[reason.n - 1]?.it.hs : null, added = jobs.find((j) => j.hs === addHs) || null;
+    const say = (j, he, she) => `${j.nm} ${j.pic ? she : he}`, other = added && onScreen && onScreen.nm !== added.nm;
     if (c) {
-      if (added && onScreen && onScreen.hs !== added.hs) return syncStatus(`${added.nm} انحفظ ✓ اضغط عليه فوق عشان يصير هو اللي يطلع`);
-      return syncStatus(onScreen ? `✓ ${onScreen.nm} جاهز على أي شاشة تفتح الرابط.${tip}` : 'انحفظت الملفات في المخزن ✓');
+      if (other) return syncStatus(`${say(added, 'انحفظ', 'انحفظت')} ✓ اضغط عليه فوق عشان يصير هو اللي يطلع`);
+      return syncStatus(onScreen ? `✓ ${say(onScreen, 'جاهز', 'جاهزة')} على أي شاشة تفتح الرابط.${tip}` : 'انحفظت الملفات في المخزن ✓');
     }
     // no store linked yet: only the screens that were open got it
     if (!r.tvs) return quiet ? syncStatus('') : syncStatus('ما لقيت شاشة مفتوحة. شغّل الشاشة واضغط «أرسلها مرة ثانية»، أو اربط المخزن تحت عشان يوصل حتى لو كانت مقفلة', null, true);
     const miss = find((m) => m.t === 'missing');
-    if (miss >= 0 && !quiet) return syncStatus(`${jobs[miss].nm} مو على هذا الجهاز، أرسله من الجهاز اللي أضافه`);
-    if (added && onScreen && onScreen.hs !== added.hs) return syncStatus(`${added.nm} وصل للشاشات المفتوحة ✓ اضغط عليه فوق عشان يصير هو اللي يطلع`);
-    syncStatus(onScreen ? `✓ ${onScreen.nm} وصل للشاشات المفتوحة.${tip}` : 'وصلت الملفات للشاشة ✓');
+    if (miss >= 0 && !quiet) return syncStatus(say(jobs[miss], 'مو على هذا الجهاز، أرسله من الجهاز اللي أضافه', 'مو كلها على هذا الجهاز، أرسلها من الجهاز اللي أضافها'));
+    if (other) return syncStatus(`${added.nm} وصل للشاشات المفتوحة ✓ اضغط عليه فوق عشان يصير هو اللي يطلع`);
+    syncStatus(onScreen ? `✓ ${say(onScreen, 'وصل', 'وصلت')} للشاشات المفتوحة.${tip}` : 'وصلت الملفات للشاشة ✓');
   }
 
   // The store keeps exactly the videos in use: missing ones go up from this device, removed ones are dropped.
@@ -860,7 +981,7 @@ function attFilesPanel(getStore, toast) {
     const inUse = fileHashes(getStore()) || [];
     const hsOf = (p) => (p.startsWith('v/') ? p.slice(2, 66) : null);
     let keep = tree.filter((e) => !hsOf(e.path) || inUse.includes(hsOf(e.path)));
-    const itemFor = (hs) => FILES.map((id) => getStore().map.get(id)).find((e) => e && !e.it.del && e.it.hs === hs)?.it;
+    const itemFor = (hs) => fileOf(getStore(), hs);
     const whole = (hs) => { const it = itemFor(hs); return !!it && Array.from({ length: mediaParts(it.sz) }, (_, i) => mediaPath(hs, it.mt, i)).every((p) => keep.some((e) => e.path === p)); };
     const have = new Set(inUse.filter(whole));
     const out = { uploaded: [], missing: [] };
@@ -892,7 +1013,7 @@ function attFilesPanel(getStore, toast) {
         keep.push({ path, sha });
         changed = true;
       }
-      await commit(); // each video is kept as soon as it is up, so a later failure doesn't lose it
+      if (!j.pic || j.pic === j.of) await commit(); // each video is kept as soon as it is up, so a later failure doesn't lose it (photos: all together)
       have.add(j.hs);
       out.uploaded.push(j.hs);
     }
@@ -901,10 +1022,10 @@ function attFilesPanel(getStore, toast) {
     // the one on the screen just went up: tell the screens now instead of at their next check
     const sel = getStore().map.get('attv'), pick = attPick(getStore());
     if (sel && !sel.it.del && out.uploaded.includes(sel.it.hs)) await getStore().publish({ ...itemOf(sel.it), id: 'attv', n: sel.it.n });
-    if (pick && out.uploaded.includes(pick.r)) await getStore().publish({ id: 'attw', x: 'attw', k: pick.k, r: pick.r });
+    if (pick && (pick.k === 'pics' ? jobs.some((j) => j.pic && out.uploaded.includes(j.hs)) : out.uploaded.includes(pick.r))) await getStore().publish({ id: 'attw', x: 'attw', k: pick.k, r: pick.r });
     return out;
   }
-  return { show };
+  return { show, at };
 }
 // one file into the store (as a git blob), with upload progress
 function upBlob(tok, blob, onProg) {
@@ -998,7 +1119,7 @@ function attLinksPanel(getStore, toast) {
    Each press is a signed item («attr»). It goes straight to the open screens (PeerJS, a fraction of a second). Opening
    and closing go over ntfy too; turning pages does only when a screen can't be reached directly, which keeps the
    board far below ntfy's daily message limit. */
-function remotePanel(getStore, toast) {
+function remotePanel(getStore, toast, onPic) {
   let rc = null, key, chain = Promise.resolve(), seq = 0, done = 0, states = [], lastRaw = null;
   // what the screens say wins over what this phone last sent (someone may have used the TV's own remote)
   const take = () => {
@@ -1018,7 +1139,7 @@ function remotePanel(getStore, toast) {
   };
   // where things stand: what a screen said, else the last command sent (from any phone)
   function state() {
-    const n = now(), fresh = { op: 0, r: n ? n.r : '', pg: 1, hf: 0, z: 0, rl: 0, here: true };
+    const n = now(), fresh = { op: 0, ...freshPos(n ? n.r : ''), here: true };
     if (!n) return fresh;
     let s = rc;
     if (!s) { const e = getStore().map.get('attr'); s = e ? { ...e.it, op: Date.now() - e.it.v < 12 * 3600e3 ? e.it.op : 0, here: true } : fresh; }
@@ -1044,7 +1165,7 @@ function remotePanel(getStore, toast) {
       if (msg) toast(ok ? msg : 'ما فيه نت، وبيوصل للشاشة أول ما يرجع');
     }).catch(() => {}).then(() => { done = my; take(); });
   }
-  const step = (dir) => { const n = now(), s = state(); if (n && n.k === 'doc') { const to = docStep(s, n.it.pt, dir); if (to.pg !== s.pg || to.hf !== s.hf) send({ pg: to.pg, hf: to.hf }); } };
+  const step = (dir) => { const n = now(), s = state(); if (n && n.k === 'pics') return send({ pg: picStep(s, n.it.pt.length, dir).pg, hf: 0 }); if (n && n.k === 'doc') { const to = docStep(s, n.it.pt, dir); if (to.pg !== s.pg || to.hf !== s.hf) send({ pg: to.pg, hf: to.hf }); } };
   const zoom = (d) => { const s = state(), z = Math.min(SITE_ZOOM.length - 1, Math.max(0, s.z + d)); if (z !== s.z) send({ z }); };
   const leaves = (n) => n.k === 'link' && n.it.md === 'out';
 
@@ -1067,7 +1188,8 @@ function remotePanel(getStore, toast) {
     if (n) line.want(); // something to control: get in touch with the screens
     const s = state(), open = !!n && !!s.op && !leaves(n);
     const st = getStore(), words = !!st && !!(attPhoto(st) || attText(st));
-    const k = JSON.stringify([n && [n.k, n.r, n.nm, n.it && n.it.md], s, words]);
+    onPic(open && n.k === 'pics' ? Math.min(s.pg, n.it.pt.length) : 0);
+    const k = JSON.stringify([n && [n.k, n.r, n.nm, n.it && n.it.md, n.it && n.it.pt], s, words]);
     if (k === key) return;
     key = k;
     $('attNow').hidden = !n;
@@ -1082,9 +1204,10 @@ function remotePanel(getStore, toast) {
     $('vOff').textContent = words ? 'رجّع «المرفق» للصورة والكلام' : 'شيله من «المرفق»';
     if (!open) return;
     $('rcNm').textContent = n.nm;
-    $('rcSt').textContent = s.here === false ? 'الملف في الطريق للشاشة…' : 'على الشاشة الآن';
-    $('rcDoc').hidden = n.k !== 'doc';
-    $('rcBig').hidden = n.k !== 'doc' || !n.it.pt.includes('1');
+    $('rcSt').textContent = s.here === false ? (n.k === 'pics' ? 'الصور في الطريق للشاشة…' : 'الملف في الطريق للشاشة…') : 'على الشاشة الآن';
+    const many = n.k === 'pics' && n.it.pt.length > 1;
+    $('rcDoc').hidden = n.k !== 'doc' && !many;
+    $('rcBig').hidden = !many && (n.k !== 'doc' || !n.it.pt.includes('1'));
     $('rcSite').hidden = n.k !== 'link';
     if (n.k === 'doc') {
       const pt = n.it.pt, stuck = (d) => { const t = docStep(s, pt, d); return t.pg === s.pg && t.hf === s.hf; };
@@ -1093,9 +1216,17 @@ function remotePanel(getStore, toast) {
       $('rcNext').disabled = stuck(1);
       $('rcBig').textContent = s.z ? 'الصفحة كاملة' : 'كبّر الصفحة';
     }
+    if (many) {
+      $('rcNo').textContent = `${Math.min(s.pg, n.it.pt.length)} من ${n.it.pt.length}`;
+      $('rcPrev').disabled = $('rcNext').disabled = false;
+      $('rcBig').textContent = s.z ? 'وقّف التبديل' : 'خلّها تتبدل لحالها';
+    }
     if (n.k === 'link') { $('rcZ').textContent = Math.round(SITE_ZOOM[s.z] * 100) + '%'; $('rcOut').disabled = !s.z; $('rcIn').disabled = s.z === SITE_ZOOM.length - 1; }
   }
-  return { show, forward: (it, raw) => { if (['attw', 'attd', 'attl'].includes(it.x)) line.tell(raw); } };
+  // one press on a photo: straight to the screen; it costs an ntfy message only when the page wasn't open yet
+  const go = (patch) => { const was = !$('rc').hidden; send(patch, was ? undefined : 'انفتحت على الشاشة ✓'); };
+  const restart = () => { rc = { op: state().op, ...freshPos(PICS), here: true }; }; // a new set of photos starts from the first
+  return { show, go, fresh: restart, forward: (it, raw) => { if (['attw', 'attp', 'attd', 'attl'].includes(it.x)) line.tell(raw); } };
 }
 // an open line to every screen of the board that is on now; onStates gets what each of them shows
 function screenLine(onStates) {
@@ -1203,7 +1334,7 @@ async function sendVideos(topic, jobs, onProg) {
     const conns = await reachAll(peer, ids);
     const res = jobs.map(() => []);
     for (const c of conns) {
-      for (let j = 0; j < jobs.length; j++) res[j].push(c.open ? await pushVideo(c, jobs[j].raw, jobs[j].blob, (f) => onProg(jobs[j], f)) : { t: 'lost' });
+      for (let j = 0; j < jobs.length; j++) res[j].push(c.open ? await pushVideo(c, jobs[j].raw, jobs[j].blob, (f) => onProg(jobs[j], f), jobs[j].hs) : { t: 'lost' });
       try { c.close(); } catch {}
     }
     return { tvs: conns.length, res };
