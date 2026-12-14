@@ -254,11 +254,36 @@ bdi{unicode-bidi:isolate}
 #attPage.vid{padding:0;background:#000;animation:none}
 #attPage.vid>:not(#attVid):not(.switch){display:none}
 #attPage.vid #attVid{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#attPage.vid .switch{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
+#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
   opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s,background .2s,color .2s}
-#attPage.vid.ctl .switch{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
-#attPage.vid:not(.ctl){cursor:none}
-#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
+#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
+#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.9);border:1.5px solid rgba(255,255,255,.3)}
+#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
+#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
+/* «المرفق» file: one page picture over the whole screen; the buttons come up for a few seconds like over a video */
+#docBox,#attSite{display:none;position:absolute;inset:0;overflow:hidden}
+#attPage.doc,#attPage.link{padding:0;background:#0B0320;animation:none}
+#attPage.doc>:not(#docBox):not(.switch):not(.docnav),#attPage.link>:not(#attSite):not(.switch){display:none}
+#attPage.doc #docBox,#attPage.link #attSite{display:block}
+#docBox img{position:absolute;display:block;animation:pageIn .25s ease-out both}
+@keyframes pageIn{from{opacity:.25}to{opacity:1}}
+.docnav{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);display:flex;align-items:center;gap:14px}
+.docnav .switch{position:relative;left:auto;bottom:auto;min-width:120px;justify-content:center}
+.docnav .switch:disabled{filter:opacity(.45);cursor:default}
+.docnav span{height:40px;padding:0 22px 3px;border-radius:999px;font-family:var(--display);font-weight:700;font-size:22px;display:inline-flex;align-items:center;white-space:nowrap}
+/* «المرفق» link: the site over the whole screen. «رجوع» stays as a small tab on the left edge (clear of the site's own buttons), since a press inside the site can't be seen from here */
+#attSite iframe{position:absolute;left:0;top:0;border:0;background:#fff;transform-origin:0 0;opacity:0;transition:opacity .3s}
+#attSite.up iframe{opacity:1}
+.site-wait{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#F6F1FD;text-align:center}
+.site-wait img{width:150px;opacity:.5}
+.site-wait b{font-family:var(--display);font-weight:700;font-size:72px;line-height:1.5;max-width:1500px;overflow-wrap:anywhere}
+.site-wait span{font-size:34px;line-height:1.7;color:#D9C2FF}
+#attSite.up .site-wait{visibility:hidden}
+#attPage.link #attBack{left:0;top:50%;bottom:auto;height:92px;margin-top:-46px;padding:0 5px;border-radius:0 16px 16px 0;border-left:0;background:rgba(10,4,24,.8);border-color:rgba(255,255,255,.3);color:#fff;opacity:.5;transition:opacity .2s}
+#attPage.link #attBack:hover,#attPage.link.ctl #attBack{padding:0 20px 3px 14px}
+#attPage.link #attBack span{display:none}
+#attPage.link #attBack:hover,#attPage.link.ctl #attBack,#attPage.link #attBack:focus-visible{opacity:1}
+#attPage.link #attBack:hover span,#attPage.link.ctl #attBack span{display:inline}
 .switch.snd{left:auto;right:64px;bottom:24px}
 .attp-ph img{display:block;border-radius:40px;border:10px solid var(--acc);box-shadow:0 0 0 24px var(--chip);background:var(--ink);object-fit:cover}
 #attTi{margin:0;font-family:var(--display);font-weight:700;font-size:120px;line-height:1.45;padding:0 0 .14em;color:var(--text);max-width:100%;overflow-wrap:anywhere;text-wrap:balance}

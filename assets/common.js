@@ -128,9 +128,15 @@ const PIECE = { eomc: /^eom-\d\d?$/, attc: /^att-\d\d?$/ };
 const HEAD_OF = { eomc: 'eom', attc: 'att' };
 const dim = (v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 4000);
 // One-of-a-kind items that stay until changed (not tied to a day).
-const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'gh']);
+const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attl', 'attw', 'attr', 'gh']);
 export const VMAX = 200 * 1024 * 1024; // biggest video the panel sends
 export const VLIB = 3; // videos kept in «المرفق»; one of them is on the screen
+export const DLIB = 3; // PDF files kept in «المرفق»
+export const LLIB = 6; // links kept in «المرفق»
+// A PDF travels as ready page pictures (the phone draws them), so any TV can show it: see packPages.
+export const PAGES_MT = 'application/x-ahdaf-pages';
+export const DOC_MAX = 300; // pages
+const okUrl = (u) => typeof u === 'string' && u.length <= 600 && /^https:\/\/[^\s"'<>\\]+$/.test(u);
 function valid(it) {
   if (!it || typeof it.id !== 'string' || it.id.length > 40 || typeof it.v !== 'number') return false;
   if (it.x === 'eom' || it.x === 'att') return it.id === it.x && (!!it.del || (typeof it.k === 'string' && it.k.length <= 24 && Number.isInteger(it.n) && it.n >= 1 && it.n <= MAXP && /^image\/(webp|jpeg|png)$/.test(it.mt) && dim(it.w) && dim(it.h)));
@@ -144,6 +150,19 @@ function valid(it) {
   if (it.x === 'attv') return (it.id === 'attv' || /^attv-[1-3]$/.test(it.id)) && (!!it.del || (typeof it.hs === 'string' && /^[0-9a-f]{64}$/.test(it.hs)
     && Number.isInteger(it.sz) && it.sz > 0 && it.sz <= VMAX && typeof it.mt === 'string' && /^video\/[a-z0-9.+-]{1,40}$/.test(it.mt)
     && (it.n === undefined || (Number.isInteger(it.n) && it.n >= 1 && it.n <= VLIB))));
+  // «المرفق» PDF files: pt says for each page whether it is upright (1) or wide (0), so its length is the page count
+  if (it.x === 'attd') return /^attd-[1-3]$/.test(it.id) && (!!it.del || (typeof it.hs === 'string' && /^[0-9a-f]{64}$/.test(it.hs)
+    && Number.isInteger(it.sz) && it.sz > 0 && it.sz <= VMAX && it.mt === PAGES_MT && typeof it.nm === 'string' && !!it.nm && it.nm.length <= 80
+    && typeof it.pt === 'string' && it.pt.length <= DOC_MAX && /^[01]+$/.test(it.pt)));
+  // «المرفق» links: md in = inside the screen, out = the TV leaves the screen for the site (sites that refuse to be framed)
+  if (it.x === 'attl') return /^attl-[1-6]$/.test(it.id) && (!!it.del || (/^[a-z0-9]{6,16}$/.test(it.lid) && okUrl(it.u)
+    && typeof it.nm === 'string' && !!it.nm && it.nm.length <= 60 && (it.md === 'in' || it.md === 'out')));
+  // which file or link «المرفق» shows (none: the video, or the photo and words)
+  if (it.x === 'attw') return it.id === 'attw' && (!!it.del || ((it.k === 'doc' || it.k === 'link') && typeof it.r === 'string' && /^[a-z0-9]{6,64}$/.test(it.r)));
+  // the phone as a remote: page open or not, and where in the file / how big the site
+  if (it.x === 'attr') return it.id === 'attr' && (it.op === 0 || it.op === 1) && typeof it.r === 'string' && /^[a-z0-9]{0,64}$/.test(it.r)
+    && Number.isInteger(it.pg) && it.pg >= 1 && it.pg <= DOC_MAX && (it.hf === 0 || it.hf === 1) && Number.isInteger(it.z) && it.z >= 0 && it.z <= 3
+    && Number.isInteger(it.rl) && it.rl >= 0;
   // the video store's key, locked (see sealToken)
   if (it.x === 'gh') return it.id === 'gh' && (!!it.del || (typeof it.iv === 'string' && /^[A-Za-z0-9+/]{16}$/.test(it.iv)
     && typeof it.e === 'string' && it.e.length <= 600 && /^[A-Za-z0-9+/=]+$/.test(it.e)));
@@ -244,15 +263,18 @@ export class Store {
     for (const [id, e] of this.map) if (!keep(e.it, today)) { this.map.delete(id); gone = true; }
     if (gone) { this.save(); this.changed(); }
   }
-  async publish(it) {
+  async publish(it) { return this.post(await this.sealed(it)); }
+  post(raw) { this.queue.push(raw); ls.set(this.key + ':q', this.queue); return this.flush(); }
+  // signed and kept here, not posted (the remote sends it straight to the screen first)
+  async sealed(it) {
     const cur = this.map.get(it.id);
     it = { ...it, v: Math.max(Date.now(), (cur ? cur.it.v : 0) + 1) };
     const p = JSON.stringify(it);
     const raw = ascii(JSON.stringify({ p, s: await this.sign(p) }));
     this.map.set(it.id, { it, raw, exp: 0 });
     this.save(); this.changed();
-    this.queue.push(raw); ls.set(this.key + ':q', this.queue);
-    return this.flush();
+    if (this.onSealed) this.onSealed(it, raw);
+    return raw;
   }
   async flush() {
     if (this._fl || !this.queue.length) return !this.queue.length;
@@ -343,20 +365,108 @@ export function attText(store) {
   return e && !e.it.del ? e.it : null;
 }
 
+// the file or link «المرفق» shows now: { k: 'doc' | 'link', r, it }, or null
+export function attPick(store) {
+  const w = store && store.map.get('attw');
+  if (!w || w.it.del) return null;
+  const { k, r } = w.it;
+  const e = (k === 'doc' ? DOCS : LINKS).map((id) => store.map.get(id)).find((x) => x && !x.it.del && (k === 'doc' ? x.it.hs : x.it.lid) === r);
+  return e ? { k, r, it: e.it } : null;
+}
 // the video «المرفق» shows now (one of the saved ones), or null
 export function attVideo(store) {
   const e = store && store.map.get('attv');
-  return e && !e.it.del ? e.it : null;
+  return e && !e.it.del && !attPick(store) ? e.it : null;
 }
+const slots = (store, ids) => ids.map((id) => { const e = store && store.map.get(id); return e && !e.it.del ? e : null; });
+export const attDocs = (store) => slots(store, DOCS);
+export const attLinks = (store) => slots(store, LINKS);
 // the saved videos, slot 1…3: the store entry, or null for an empty slot
 export function attVideos(store) {
   return Array.from({ length: VLIB }, (_, i) => { const e = store && store.map.get(`attv-${i + 1}`); return e && !e.it.del ? e : null; });
 }
 // fingerprints still in use (null = nothing heard about videos yet, so keep everything)
 export const VIDS = ['attv', ...Array.from({ length: VLIB }, (_, i) => `attv-${i + 1}`)];
-export function videoHashes(store) {
-  if (!store || !VIDS.some((id) => store.map.has(id))) return null;
-  return [...new Set(VIDS.map((id) => store.map.get(id)).filter((e) => e && !e.it.del).map((e) => e.it.hs))];
+export const DOCS = Array.from({ length: DLIB }, (_, i) => `attd-${i + 1}`);
+export const LINKS = Array.from({ length: LLIB }, (_, i) => `attl-${i + 1}`);
+export const FILES = [...VIDS, ...DOCS]; // everything that travels as a file
+export function fileHashes(store) {
+  if (!store || !FILES.some((id) => store.map.has(id))) return null;
+  return [...new Set(FILES.map((id) => store.map.get(id)).filter((e) => e && !e.it.del).map((e) => e.it.hs))];
+}
+
+/* ---------- a PDF as page pictures: 'AHDP' + header length + header [{w,h,n}] + the JPEGs one after the other ---------- */
+export function packPages(pages) { // [{ w, h, blob }]
+  const hd = enc.encode(JSON.stringify(pages.map((p) => ({ w: p.w, h: p.h, n: p.blob.size }))));
+  const len = new Uint8Array(4);
+  new DataView(len.buffer).setUint32(0, hd.length, true);
+  return new Blob([enc.encode('AHDP'), len, hd, ...pages.map((p) => p.blob)], { type: PAGES_MT });
+}
+// page list with each picture's place in the file; null if it isn't one of ours
+export async function readPages(blob) {
+  try {
+    const top = await blob.slice(0, 8).arrayBuffer();
+    if (new TextDecoder().decode(top.slice(0, 4)) !== 'AHDP') return null;
+    const n = new DataView(top).getUint32(4, true);
+    if (!n || n > 1 << 16) return null;
+    let at = 8 + n;
+    const out = JSON.parse(new TextDecoder().decode(await blob.slice(8, at).arrayBuffer())).map((p) => { const q = { w: p.w, h: p.h, a: at, b: at + p.n }; at += p.n; return q; });
+    return out.length && at === blob.size ? out : null;
+  } catch { return null; }
+}
+export const pagePic = (blob, p) => blob.slice(p.a, p.b, 'image/jpeg');
+// one step forward or back in a file. Enlarged (z = 1), an upright page is read in two halves: top, then bottom.
+export function docStep(pos, pt, dir) {
+  const halves = (pg) => pos.z === 1 && pt[pg - 1] === '1';
+  let { pg, hf } = pos;
+  if (dir > 0) { if (halves(pg) && !hf) hf = 1; else if (pg < pt.length) { pg++; hf = 0; } }
+  else if (halves(pg) && hf) hf = 0;
+  else if (pg > 1) { pg--; hf = halves(pg) ? 1 : 0; }
+  return { ...pos, pg, hf };
+}
+
+/* ---------- links ---------- */
+export const SITE_ZOOM = [1, 1.25, 1.5, 2];
+const hostIs = (h, list) => list.some((d) => h === d || h.endsWith('.' + d));
+// Sites known to refuse being shown inside another page (checked 2026-12-14): the TV has to leave the screen for them.
+const OUTSIDE = ['google.com', 'google.com.sa', 'instagram.com', 'x.com', 'twitter.com', 'tiktok.com', 'snapchat.com', 'linkedin.com', 'facebook.com', 'whatsapp.com',
+  'claude.ai', 'chatgpt.com', 'canvasksa.com', 'kooora.com', 'chess.com', 'poki.com', 'crazygames.com', 'behance.net', 'play2048.co', 'geoguessr.com', 'etimad.sa',
+  'aawsat.com', 'argaam.com', 'sabq.org', 'netflix.com', 'youtube.com', 'canva.com'];
+// what the person pasted → { u, md, host }, or { err }
+export function readLink(text) {
+  let t = String(text || '').trim();
+  if (!t) return { err: 'الصق الرابط أول' };
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(t) || /^[a-z0-9.-]+\.[a-z]{2,}:\d/i.test(t)) t = 'https://' + t;
+  let u;
+  try { u = new URL(t); } catch { return { err: 'الرابط مو صحيح، انسخه مرة ثانية' }; }
+  if (u.protocol === 'http:') u.protocol = 'https:';
+  if (u.protocol !== 'https:' || !/\.[a-z\u0600-\u06ff-]{2,}$/i.test(u.hostname) || u.username || u.password) return { err: 'الرابط مو صحيح، انسخه مرة ثانية' };
+  const host = u.hostname.replace(/^www\./, '');
+  const inside = framed(u, host);
+  const out = { u: inside || u.href, md: inside || !hostIs(host, OUTSIDE) ? 'in' : 'out', host };
+  return okUrl(out.u) ? out : { err: 'الرابط طويل أو فيه رموز ما تنفع' };
+}
+// some sites refuse their normal page but offer one made to be shown inside others
+function framed(u, host) {
+  const p = u.pathname, id = (re) => (p.match(re) || [])[1];
+  if (hostIs(host, ['youtube.com']) || host === 'youtu.be') {
+    const v = host === 'youtu.be' ? id(/^\/([\w-]{6,20})/) : u.searchParams.get('v') || id(/^\/(?:shorts|live|embed)\/([\w-]{6,20})/);
+    const list = u.searchParams.get('list'), at = parseInt(u.searchParams.get('t') || u.searchParams.get('start') || '', 10);
+    if (v && /^[\w-]{6,20}$/.test(v)) return `https://www.youtube.com/embed/${v}?autoplay=1&rel=0${list && /^[\w-]+$/.test(list) ? '&list=' + list : ''}${at > 0 ? '&start=' + at : ''}`;
+    if (list && /^[\w-]+$/.test(list)) return `https://www.youtube.com/embed/videoseries?list=${list}&autoplay=1&rel=0`;
+  }
+  if (host === 'docs.google.com') {
+    const m = p.match(/^\/(presentation|document|spreadsheets)\/d\/([\w-]{20,})/);
+    if (m && m[2] !== 'e') return `https://docs.google.com/${m[1]}/d/${m[2]}/${m[1] === 'presentation' ? 'embed' : 'preview'}`;
+    if (/^\/forms\//.test(p) || /\/pub(html|embed)?$/.test(p)) return u.href;
+  }
+  if (host === 'drive.google.com') { const f = id(/^\/file\/d\/([\w-]{20,})/) || u.searchParams.get('id'); if (f && /^[\w-]{20,}$/.test(f)) return `https://drive.google.com/file/d/${f}/preview`; }
+  if (host === 'canva.com') { const m = p.match(/^\/design\/([\w-]+)\/([\w-]+)\/(view|watch)/); if (m) return `https://www.canva.com/design/${m[1]}/${m[2]}/${m[3]}?embed`; }
+  if (host === 'instagram.com') { const m = p.match(/^\/(?:[\w.]+\/)?(p|reel)\/([\w-]+)/); if (m) return `https://www.instagram.com/${m[1]}/${m[2]}/embed/`; }
+  if (host === 'tiktok.com') { const v = id(/^\/@[\w.-]+\/video\/(\d+)/); if (v) return `https://www.tiktok.com/player/v1/${v}?autoplay=1`; }
+  if (host === 'vimeo.com') { const v = id(/^\/(\d+)/); if (v) return `https://player.vimeo.com/video/${v}?autoplay=1`; }
+  if (host === 'google.com' && /^\/maps\/(embed|d\/embed)/.test(p)) return u.href;
+  return null;
 }
 
 /* ---------- «المرفق» video: sent from the phone straight to the TV (PeerJS), kept on each side in IndexedDB ---------- */
@@ -370,13 +480,13 @@ export async function videoPeerId(topic, slot) {
   return `ahdafscr-v-${hx.slice(0, 24)}-${slot}`;
 }
 export const VCHUNK = 16 * 1024;
-// open a connection to one screen slot (null if nobody is there)
-export function reach(peer, id) {
+// open a connection to one screen slot (null if nobody is there; why.blocked: no clear answer, a screen may be there)
+export function reach(peer, id, why = {}) {
   return new Promise((res) => {
     const c = peer.connect(id, { reliable: true, serialization: 'raw' });
     const done = (v) => { clearTimeout(t); peer.off('error', onErr); if (!v) { try { c.close(); } catch {} } res(v); };
     const onErr = (e) => { if (e.type === 'peer-unavailable' && String(e.message).includes(id)) done(null); };
-    const t = setTimeout(() => done(null), 12000);
+    const t = setTimeout(() => { why.blocked = true; done(null); }, 12000);
     peer.on('error', onErr);
     c.on('open', () => done(c));
     c.on('error', () => done(null));
@@ -470,7 +580,7 @@ export const MEDIA_MAX = 95 * 1024 * 1024;
 // GitHub refuses one upload much over 32 MB, so a video goes up (and comes down) in pieces of 16 MB.
 export const MEDIA_PART = 16 * 1024 * 1024;
 export const mediaParts = (sz) => Math.max(1, Math.ceil(sz / MEDIA_PART));
-export const mediaPath = (hs, mt, i) => `v/${hs}.${i}.${/webm/.test(mt || '') ? 'webm' : 'mp4'}`;
+export const mediaPath = (hs, mt, i) => `v/${hs}.${i}.${mt === PAGES_MT ? 'pages' : /webm/.test(mt || '') ? 'webm' : 'mp4'}`;
 const toB64 = (buf) => { let s = ''; const a = new Uint8Array(buf); for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
 const fromB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 async function boardKey(topic) {

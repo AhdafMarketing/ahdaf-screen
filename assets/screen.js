@@ -1,6 +1,6 @@
 import { Store, ls, esc, okTopic, now, addDays, toMin, clock, fmtT, weekday, dayMonth, fullDate, hijri, dayLabel,
   durText, countText, endMin, byTime, typeOf, typeName, pairListen, DEPS, depName, isTask, isSched, taskVisible, taskText, eomPhoto, eomText, attPhoto, attText, quoteOf, themeNow,
-  verify, attVideo, videoHashes, videoDB, videoPeerId, VSLOTS, VIDS, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js';
+  verify, attVideo, attPick, fileHashes, videoDB, videoPeerId, VSLOTS, FILES, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -161,6 +161,7 @@ function pageInLink(p) {
 }
 function openPage(p) {
   if (!store || page || (p === 'att' && !hasAtt())) return;
+  if (p === 'att' && leaving()) return; // a site that only opens by itself: the TV goes there instead
   page = p;
   const fixed = p === 'att';
   pageUntil = fixed ? Infinity : Date.now() + ROTATE;
@@ -171,21 +172,31 @@ function openPage(p) {
   if (fixed) pageInLink('att');
   PAGES[p].show();
   if (p === 'att') showCtl();
+  tellRemotes();
 }
 function closePage() {
   if (!page) return;
   $(PAGES[page].el).hidden = true;
-  if (page === 'att') { pageInLink(null); stopVid(); clearTimeout(ctlT); $('attPage').classList.remove('ctl'); }
+  if (page === 'att') { pageInLink(null); stopVid(); closeSite(); clearTimeout(ctlT); $('attPage').classList.remove('ctl'); }
   page = null;
   stage.classList.remove('page-on');
   setView(view, true);
+  tellRemotes();
 }
 $('eomBtn').addEventListener('click', () => openPage('eom'));
 $('eomBtn').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openPage('eom'); });
 $('attBtn').addEventListener('click', () => openPage('att'));
 $('eomBack').addEventListener('click', closePage);
 $('attBack').addEventListener('click', closePage);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') closePage(); else if (page === 'att') showCtl(); });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') return closePage();
+  if (page !== 'att') return;
+  showCtl();
+  // pages of a file from the TV's own remote or a keyboard (Arabic order: left is forward)
+  if (!doc || !$('attPage').classList.contains('doc')) return;
+  const dir = { ArrowLeft: 1, ArrowDown: 1, PageDown: 1, ArrowRight: -1, ArrowUp: -1, PageUp: -1 }[e.key];
+  if (dir) { e.preventDefault(); stepDoc(dir); }
+});
 // over a video, «رجوع» and the sound button only come up for a few seconds after a tap (or a key on the remote)
 let ctlT;
 function showCtl() {
@@ -250,7 +261,8 @@ function showEom() {
 }
 
 /* «المرفق»: a button at the bottom right, only when something is attached */
-const hasAtt = () => !!store && (!!vid || !!attPhoto(store) || !!attText(store));
+// (while the page is open it stays open when the next file or video is still on its way here)
+const hasAtt = () => !!store && (!!vid || !!attPick(store) || !!attPhoto(store) || !!attText(store) || (page === 'att' && !!attVideo(store)));
 function showAtt() {
   const on = hasAtt();
   $('attBtn').hidden = !on;
@@ -264,20 +276,31 @@ function showAtt() {
 const ATT_W = 640, ATT_H = 680;
 function showAttPage() {
   if (page !== 'att') return;
-  const ph = attPhoto(store), t = attText(store) || {};
-  const key = [vid ? vid.hs : '', ph ? ph.src.length + ph.src.slice(-32) : '', t.ti, t.msg].join('|');
+  const pick = attPick(store);
+  if (pick && pick.k === 'link' && leaving()) return;
+  const ph = attPhoto(store);
+  let t = attText(store) || {};
+  // a file or link picked in the panel comes first, then a video saved here, then the photo and words
+  const mode = pick ? (pick.k === 'link' ? 'link' : doc && doc.hs === pick.r ? 'doc' : 'wait') : vid ? 'vid' : ph || t.ti || t.msg ? 'std' : 'wait';
+  const key = [mode, pick ? pick.r + (pick.it.u || '') : '', vid ? vid.hs : '', ph ? ph.src.length + ph.src.slice(-32) : '', t.ti, t.msg].join('|');
   if (key === attPageKey) return;
   attPageKey = key;
-  // a video, when there is one saved here, takes the whole page instead of the photo and words
-  $('attPage').classList.toggle('vid', !!vid);
-  $('attSnd').hidden = !vid;
-  if (vid) return playVid();
+  for (const m of ['vid', 'doc', 'link']) $('attPage').classList.toggle(m, m === mode);
+  $('attSnd').hidden = mode !== 'vid';
+  $('docNav').hidden = mode !== 'doc';
+  if (mode !== 'link') closeSite();
+  if (mode !== 'doc') docAt = '';
+  if (mode === 'vid') return playVid();
   stopVid();
+  if (mode === 'link') return showSite(pick.it);
+  if (mode === 'doc') return showDoc();
+  if (mode === 'wait') t = { ti: pick ? pick.it.nm : 'المرفق', msg: 'في الطريق للشاشة، لحظات ويطلع' };
   const inn = $('attIn'), tx = $('attTx'), ti = $('attTi'), msg = $('attMsg'), img = $('attBig');
-  $('attPh').hidden = !ph;
+  const pic = mode === 'std' && ph;
+  $('attPh').hidden = !pic;
   tx.hidden = !t.ti && !t.msg;
-  inn.classList.toggle('solo', !ph || tx.hidden);
-  if (ph) {
+  inn.classList.toggle('solo', !pic || tx.hidden);
+  if (pic) {
     img.src = ph.src;
     const s = Math.min(ATT_W / ph.w, ATT_H / ph.h);
     img.style.width = Math.round(ph.w * s) + 'px';
@@ -293,6 +316,148 @@ function showAttPage() {
   set();
   while (over() && a > 72) { a -= 6; set(); }
   while (over() && b > 28) { b -= 2; set(); }
+}
+
+/* ---------- «المرفق» PDF files: page pictures made on the phone, kept here like the videos ---------- */
+let doc = null, docLoading = null, docAt = '', docTok = 0; // doc = { hs, blob, pages, pt, from }
+const posKey = () => 'scr:pos:' + (store ? store.topic : '');
+let pos = null; // { r, pg, hf, z, rl }: where we are in the file (or how big the site is), kept over a reload
+const refNow = () => attPick(store)?.r || '';
+function posNow() {
+  pos ||= ls.get(posKey(), null);
+  const r = refNow();
+  return pos && pos.r === r ? pos : { r, pg: 1, hf: 0, z: 0, rl: 0 };
+}
+function setPos(p) { pos = p; ls.set(posKey(), pos); if (page === 'att') { showDoc(); showSite(); } tellRemotes(); }
+function stepDoc(dir) { if (doc) setPos({ ...docStep(posNow(), doc.pt, dir) }); }
+async function syncDoc() {
+  if (!store || !vdb) return;
+  videoGC();
+  const want = attPick(store);
+  if (!want || want.k !== 'doc') { if (doc) { doc = null; docAt = ''; pagePics.clear(); $('docBox').textContent = ''; draw(); } return; }
+  if ((doc && doc.hs === want.r) || docLoading === want.r) return;
+  docLoading = want.r;
+  const saved = (await vdb.get(want.r)) || (await fromStore(want.it));
+  docLoading = null;
+  if (refNow() !== want.r) return syncDoc();
+  if (!saved) { pullSoon(); retrySoon(); return; } // not here yet: the page says it is on its way
+  if (saved.blob) await openDoc(want.it, saved.blob, saved.from || 'saved');
+}
+async function openDoc(it, blob, from) {
+  const pages = await readPages(blob);
+  if (!pages || refNow() !== it.hs) return;
+  doc = { hs: it.hs, blob, pages, pt: it.pt, from };
+  docAt = '';
+  note('file ' + it.hs.slice(0, 8) + ', ' + pages.length + ' pages, from ' + from);
+  draw(); tellRemotes();
+  videoGC();
+}
+const pagePics = new Map(); // page → decoded picture; the pages around the one showing are made ready ahead
+function pagePicture(i) {
+  const k = doc.hs + '/' + i;
+  if (!pagePics.has(k)) pagePics.set(k, (async () => {
+    const im = new Image(), u = URL.createObjectURL(pagePic(doc.blob, doc.pages[i - 1]));
+    im.src = u;
+    try { await im.decode(); } finally { URL.revokeObjectURL(u); }
+    return im;
+  })());
+  return pagePics.get(k);
+}
+async function showDoc() {
+  if (!doc || page !== 'att' || !$('attPage').classList.contains('doc')) return;
+  const p = posNow(), n = doc.pages.length;
+  p.pg = Math.min(p.pg, n);
+  const at = [doc.hs, p.pg, p.hf, p.z].join('/');
+  $('docNo').textContent = `${p.pg} من ${n}`;
+  $('docPrev').disabled = p.pg === 1 && !p.hf;
+  $('docNext').disabled = p.pg === n && docStep(p, doc.pt, 1).hf === p.hf;
+  if (at === docAt) return;
+  docAt = at;
+  const tok = ++docTok, d = doc, pg = d.pages[p.pg - 1];
+  let im;
+  try { im = await pagePicture(p.pg); } catch { note('page ' + p.pg + ' would not open'); pagePics.delete(d.hs + '/' + p.pg); return; }
+  if (tok !== docTok || doc !== d) return; // moved on meanwhile
+  // whole page, or (enlarged) an upright page at about twice the screen's height: its top half, then its bottom half
+  const k = p.z === 1 && d.pt[p.pg - 1] === '1' ? Math.min(1920 / pg.w, 2100 / pg.h) : Math.min(1920 / pg.w, 1080 / pg.h);
+  const w = Math.round(pg.w * k), h = Math.round(pg.h * k);
+  im.style.cssText = `width:${w}px;height:${h}px;left:${Math.round((1920 - w) / 2)}px;top:${h <= 1080 ? Math.round((1080 - h) / 2) : p.hf ? 1080 - h : 0}px`;
+  const box = $('docBox');
+  if (box.firstChild !== im) { box.textContent = ''; box.append(im); }
+  for (const i of [p.pg + 1, p.pg - 1]) if (i >= 1 && i <= n) pagePicture(i).catch(() => {});
+  for (const key of [...pagePics.keys()]) { const [hs, i] = key.split('/'); if (hs !== d.hs || Math.abs(i - p.pg) > 1) pagePics.delete(key); }
+}
+$('docPrev').addEventListener('click', () => stepDoc(-1));
+$('docNext').addEventListener('click', () => stepDoc(1));
+
+/* ---------- «المرفق» links: a site or a game inside the screen ---------- */
+let site = null; // { u, rl, el }
+function showSite(it) {
+  it ||= site && attPick(store)?.k === 'link' ? attPick(store).it : null;
+  if (!it || page !== 'att' || !$('attPage').classList.contains('link')) return;
+  const p = posNow();
+  if (!site || site.u !== it.u || site.rl !== p.rl) {
+    closeSite();
+    const el = document.createElement('iframe');
+    // no allow-top-navigation: a site can't take the TV away from the screen
+    el.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-pointer-lock allow-presentation allow-orientation-lock allow-downloads');
+    el.allow = 'autoplay; fullscreen; encrypted-media; gamepad; picture-in-picture; clipboard-write; screen-wake-lock; accelerometer; gyroscope';
+    el.setAttribute('allowfullscreen', '');
+    el.referrerPolicy = 'strict-origin-when-cross-origin';
+    const box = $('attSite');
+    box.classList.remove('up');
+    el.onload = () => { box.classList.add('up'); note('site up'); };
+    el.src = it.u;
+    $('siteNm').textContent = it.nm;
+    box.append(el);
+    site = { u: it.u, rl: p.rl, el };
+    note('site ' + it.u.slice(0, 60));
+  }
+  const z = SITE_ZOOM[p.z] || 1;
+  site.el.style.cssText = `width:${1920 / z}px;height:${1080 / z}px;transform:scale(${z})`;
+}
+function closeSite() { if (!site) return; site.el.remove(); site = null; $('attSite').classList.remove('up'); }
+// Sites that refuse to be shown inside another page: the TV itself goes there. The back button on its remote brings the screen back.
+let gone = false;
+function leaving() {
+  const pick = attPick(store);
+  if (!pick || pick.k !== 'link' || pick.it.md !== 'out') return false;
+  if (gone) return true;
+  gone = true;
+  wantAtt = false;
+  if (page) closePage();
+  pageInLink(null); // so coming back lands on the board, not on the site again
+  note('leaving for ' + pick.it.u.slice(0, 60));
+  setTimeout(() => { gone = false; location.assign(pick.it.u); }, 700); // what the phone just sent gets saved first
+  return true;
+}
+
+/* ---------- the phone as a remote (signed item «attr», straight from the phone or over ntfy) ---------- */
+const remotes = new Set();
+const seenKey = () => 'scr:attr:' + (store ? store.topic : '');
+let remoteSeen = null, lastTold = '';
+function applyRemote() {
+  const e = store && store.map.get('attr');
+  if (remoteSeen === null) remoteSeen = ls.get(seenKey(), 0);
+  if (!e || e.it.v <= remoteSeen) return;
+  const it = e.it, fresh = Math.abs(Date.now() - it.v) < 10 * 60e3; // an old command found when the TV is switched on does nothing
+  remoteSeen = it.v;
+  ls.set(seenKey(), remoteSeen);
+  pos = { r: it.r, pg: it.pg, hf: it.hf, z: it.z, rl: it.rl };
+  ls.set(posKey(), pos);
+  if (fresh && it.op) {
+    if (page === 'eom') closePage();
+    if (!page) { if (hasAtt()) openPage('att'); else wantAtt = true; }
+  } else if (fresh) { wantAtt = false; if (page === 'att') closePage(); }
+  if (page === 'att') { showDoc(); showSite(); }
+  tellRemotes();
+}
+function tellRemotes() {
+  if (!remotes.size || !store) return;
+  const p = posNow();
+  const m = JSON.stringify({ t: 'st', op: page === 'att' ? 1 : 0, r: p.r, pg: p.pg, hf: p.hf, z: p.z, rl: p.rl, here: attPick(store)?.k === 'doc' ? !!doc && doc.hs === p.r : true });
+  if (m === lastTold) return;
+  lastTold = m;
+  for (const c of remotes) { try { c.send(m); } catch { remotes.delete(c); } }
 }
 
 /* ---------- «المرفق» video ----------
@@ -334,18 +499,22 @@ async function fromStore(it) {
     const blob = new Blob([buf], { type: it.mt });
     note('downloaded ' + it.hs.slice(0, 8) + ' from the store in ' + Math.round((performance.now() - t0) / 1000) + ' s');
     // played from memory, not kept: a TV has little room, and the store has it whenever it is needed again
-    return { hs: it.hs, mt: it.mt, blob: (await canPlay(blob)) ? blob : null, from: 'store' };
+    return { hs: it.hs, mt: it.mt, blob: (await usable(blob)) ? blob : null, from: 'store' };
   } catch (e) { note('store download failed ' + (e.status || e.message)); return null; }
 }
 let retryT;
-const retrySoon = () => { clearTimeout(retryT); retryT = setTimeout(syncVideo, 2 * 60e3); };
+const retrySoon = () => { clearTimeout(retryT); retryT = setTimeout(() => { syncVideo(); syncDoc(); }, 2 * 60e3); };
+// the file «المرفق» needs now: the picked PDF, else the picked video
+const wantedHs = () => { const p = attPick(store); return p ? (p.k === 'doc' ? p.r : null) : attVideo(store)?.hs || null; };
+const usable = (blob) => (blob.type === PAGES_MT ? readPages(blob).then(Boolean) : canPlay(blob));
 
 // drop saved videos nobody uses any more (never the one playing)
 let gcKey;
 function videoGC() {
-  const list = videoHashes(store);
+  const list = fileHashes(store);
   if (!list) return;
   if (vid) list.push(vid.hs);
+  if (doc) list.push(doc.hs);
   const key = [...list].sort().join();
   if (key === gcKey) return;
   gcKey = key;
@@ -456,7 +625,7 @@ async function diag() {
   let est = null, saved = null;
   try { est = await navigator.storage.estimate(); } catch {}
   try { saved = want ? !!(await vdb.get(want.hs)) : null; } catch {}
-  return { t: 'diag', ver: 7, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
+  return { t: 'diag', ver: 8, doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pages.length, from: doc.from }, pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
     vid: vid && { hs: vid.hs.slice(0, 8), from: vid.from }, want: want && want.hs.slice(0, 8),
     el: { t: +v.currentTime.toFixed(1), dur: +(v.duration || 0).toFixed(1), paused: v.paused, err: v.error && v.error.code, rs: v.readyState, ns: v.networkState, size: v.videoWidth + 'x' + v.videoHeight, muted: v.muted },
     est: est && { usedMB: Math.round(est.usage / 1e6), quotaMB: Math.round(est.quota / 1e6) },
@@ -492,12 +661,12 @@ const pullSoon = () => { clearTimeout(pullT); pullT = setTimeout(pullMissing, 30
 const noRoom = new Set(); // videos this screen tried and couldn't keep
 async function pullMissing() {
   if (pulling || !vpeer || !vpeer.open || !store) return;
-  const list = videoHashes(store);
+  const list = fileHashes(store);
   if (!list) return;
   const missing = [];
-  const tok = await mediaToken(store), sel = attVideo(store)?.hs;
+  const tok = await mediaToken(store), sel = wantedHs();
   for (const hs of list) {
-    if ((vid && vid.hs === hs) || vidLoading === hs) continue; // playing it, or downloading it from the store now
+    if ((vid && vid.hs === hs) || vidLoading === hs || (doc && doc.hs === hs) || docLoading === hs) continue; // playing it, or downloading it from the store now
     if (hs !== sel && (tok || noRoom.has(hs))) continue; // the others come from the store when picked / can't be kept here anyway
     if (!(await vdb.get(hs))) missing.push(hs);
   }
@@ -533,6 +702,7 @@ function pullOne(c, ctl, hs) {
 function takeVideo(conn, said) {
   let want = null, parts = [], got = 0, mark = 0;
   const say = (m) => { try { conn.send(JSON.stringify(m)); } catch {} if (said) said(m); };
+  conn.on('close', () => remotes.delete(conn));
   conn.on('data', async (d) => {
     if (typeof d !== 'string') {
       if (!want) return;
@@ -547,22 +717,32 @@ function takeVideo(conn, said) {
     if (m.t === 'hi' && typeof m.raw === 'string') {
       let env, it;
       try { env = JSON.parse(m.raw); it = JSON.parse(env.p); } catch { return say({ t: 'no' }); }
-      if (!(await verify(env.p, env.s)) || it.x !== 'attv' || it.del) return say({ t: 'no' });
+      if (!(await verify(env.p, env.s)) || (it.x !== 'attv' && it.x !== 'attd') || it.del) return say({ t: 'no' });
       await store.take(env); // the signed item may get here before ntfy brings it
       const cur = store.map.get(it.id);
       if (!cur || cur.it.del || cur.it.hs !== it.hs) return say({ t: 'old' });
       const saved = await vdb.get(it.hs);
-      if (saved) { syncVideo(); return say({ t: 'have', play: !!saved.blob }); }
-      if (vid && vid.hs === it.hs) return say({ t: 'have', play: true }); // playing it from memory
+      if (saved) { syncVideo(); syncDoc(); return say({ t: 'have', play: !!saved.blob }); }
+      if ((vid && vid.hs === it.hs) || (doc && doc.hs === it.hs)) return say({ t: 'have', play: true }); // showing it from memory
       want = it; parts = []; got = mark = 0;
       return say({ t: 'send' });
     }
     if (m.t === 'diag') return say(await diag());
+    // the panel's remote: it hears what this screen shows, and its signed items arrive here without the round trip over ntfy
+    if (m.t === 'watch') { remotes.add(conn); lastTold = ''; return tellRemotes(); }
+    if (m.t === 'item' && typeof m.raw === 'string') {
+      let env, it;
+      try { env = JSON.parse(m.raw); it = JSON.parse(env.p); } catch { return; }
+      await store.take(env);
+      const cur = store.map.get(it.id);
+      if (cur && cur.it.v >= it.v) { onItems(); try { conn.send(JSON.stringify({ t: 'ack', v: it.v })); } catch {} }
+      return;
+    }
     // another screen of this board is missing a video this one has: hand it over (it checks the fingerprint itself)
     if (m.t === 'pull' && typeof m.hs === 'string') {
-      const e = VIDS.map((id) => store.map.get(id)).find((e) => e && !e.it.del && e.it.hs === m.hs);
+      const e = FILES.map((id) => store.map.get(id)).find((e) => e && !e.it.del && e.it.hs === m.hs);
       const saved = e && (await vdb.get(m.hs));
-      const blob = (saved && saved.blob) || (e && vid && vid.hs === m.hs && vid.blob) || null; // kept here, or playing from memory
+      const blob = (saved && saved.blob) || (e && vid && vid.hs === m.hs && vid.blob) || (e && doc && doc.hs === m.hs && doc.blob) || null; // kept here, or playing from memory
       if (!blob) return say({ t: 'none' });
       return pushVideo(conn, e.raw, blob, () => {});
     }
@@ -574,13 +754,14 @@ function takeVideo(conn, said) {
       if (buf.byteLength !== it.sz || (await sha256hex(buf)) !== it.hs) return say({ t: 'bad' });
       const blob = new Blob([buf], { type: it.mt }); // one solid copy, not thousands of small received pieces
       // one this screen can't play is remembered as such (so it isn't sent again) but not shown
-      const play = await canPlay(blob);
+      const play = await usable(blob);
       try { await vdb.put({ hs: it.hs, mt: it.mt, blob: play ? blob : null }); }
       catch {
         // no room to keep it: still show it now if it is the one on the screen
         note('no room to keep ' + it.hs.slice(0, 8) + ' (' + Math.round(it.sz / 1e6) + ' MB)');
         noRoom.add(it.hs);
-        if (!play || attVideo(store)?.hs !== it.hs) return say({ t: 'full' });
+        if (!play || wantedHs() !== it.hs) return say({ t: 'full' });
+        if (it.x === 'attd') { if (!(doc && doc.hs === it.hs)) await openDoc(it, blob, 'memory'); return say({ t: 'ok', play }); }
         // already playing it: leave the player's copy alone (swapping it under the player made it go black later)
         if (!(vid && vid.hs === it.hs)) {
           if (vid) URL.revokeObjectURL(vid.url);
@@ -589,6 +770,7 @@ function takeVideo(conn, said) {
         }
       }
       await syncVideo();
+      await syncDoc();
       say({ t: 'ok', play });
     }
   });
@@ -813,15 +995,16 @@ setTimeout(() => { $('hint').style.opacity = 0; }, 12000);
 addEventListener('hashchange', () => location.reload());
 
 /* ---------- go ---------- */
+function onItems() { applyRemote(); draw(); syncVideo(); syncDoc(); }
 const topic = readTopic();
-const redraw = () => { quoteShown = eomPageKey = attPageKey = undefined; draw(); };
+const redraw = () => { docAt = ''; quoteShown = eomPageKey = attPageKey = undefined; draw(); };
 document.fonts?.ready.then(redraw);
 document.fonts?.addEventListener?.('loadingdone', redraw);
 if (!topic) {
   startPairing();
 } else {
   vdb = videoDB(topic);
-  store = new Store(topic, { onChange: () => { draw(); syncVideo(); }, onStatus: setStatus });
+  store = new Store(topic, { onChange: () => onItems(), onStatus: setStatus });
   setView(view);
   store.start();
   videoReceiver(topic);
