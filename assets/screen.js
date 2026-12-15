@@ -1,6 +1,7 @@
 import { Store, ls, esc, okTopic, now, addDays, toMin, clock, fmtT, weekday, dayMonth, fullDate, hijri, dayLabel,
   durText, countText, endMin, byTime, typeOf, typeName, pairListen, DEPS, depName, isTask, isSched, taskVisible, taskText, eomPhoto, eomText, attPhoto, attText, quoteOf, themeNow,
   verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js';
+import { trainPage } from './train.js';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -140,7 +141,7 @@ const lines = (() => {
   }
   function frame(ts) {
     requestAnimationFrame(frame);
-    if (document.hidden || ts - last < 33) return; // ~30 fps is plenty for slow lines
+    if (document.hidden || page === 'fix' || ts - last < 33) return; // ~30 fps is plenty for slow lines; the train's city covers them
     last = ts;
     paint(ts / 1000);
   }
@@ -149,11 +150,12 @@ const lines = (() => {
 })();
 
 /* ---------- full pages over the board: employee of the month (photo click) and «المرفق» (corner button) ---------- */
-// the employee page goes back to the board after 30 seconds; «المرفق» stays put until someone presses «رجوع»
-// (it is kept in the link as p=att, so it is still there after the nightly reload)
+// the employee page goes back to the board after 30 seconds; «المرفق» and «شاشة ثابتة» stay put until someone presses «رجوع»
+// (they are kept in the link as p=att / p=fix, so they are still there after the nightly reload)
 let page = null, pageUntil = 0, eomPageKey, attPageKey;
 let wantAtt = new URLSearchParams(location.hash.slice(1)).get('p') === 'att';
-const PAGES = { eom: { el: 'eomPage', back: 'eomBack', show: () => showEomPage() }, att: { el: 'attPage', back: 'attBack', show: () => showAttPage() } };
+const PAGES = { eom: { el: 'eomPage', back: 'eomBack', show: () => showEomPage() }, att: { el: 'attPage', back: 'attBack', show: () => showAttPage() },
+  fix: { el: 'fixPage', back: 'fixBack', show: () => train.start() } };
 function pageInLink(p) {
   const q = new URLSearchParams(location.hash.slice(1));
   if (p) q.set('p', p); else q.delete('p');
@@ -163,21 +165,23 @@ function openPage(p) {
   if (!store || page || (p === 'att' && !hasAtt())) return;
   if (p === 'att' && leaving()) return; // a site that only opens by itself: the TV goes there instead
   page = p;
-  const fixed = p === 'att';
+  const fixed = p !== 'eom';
   pageUntil = fixed ? Infinity : Date.now() + ROTATE;
   eomPageKey = attPageKey = null;
   stage.classList.add('page-on');
   $(PAGES[p].el).hidden = false;
   $(PAGES[p].back).innerHTML = (fixed ? '' : `<i class="prog" style="--secs:${ROTATE / 1000}s"></i>`) + `${ICON.back}<span>رجوع</span>`;
-  if (fixed) pageInLink('att');
+  if (fixed) pageInLink(p);
   PAGES[p].show();
-  if (p === 'att') showCtl();
+  if (fixed) showCtl();
   tellRemotes();
 }
 function closePage() {
   if (!page) return;
   $(PAGES[page].el).hidden = true;
-  if (page === 'att') { pageInLink(null); stopVid(); closeSite(); clearTimeout(ctlT); $('attPage').classList.remove('ctl'); }
+  if (page !== 'eom') { pageInLink(null); clearTimeout(ctlT); $(PAGES[page].el).classList.remove('ctl'); }
+  if (page === 'att') { stopVid(); closeSite(); }
+  if (page === 'fix') train.stop();
   page = null;
   stage.classList.remove('page-on');
   setView(view, true);
@@ -188,10 +192,13 @@ $('eomBtn').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key 
 $('attBtn').addEventListener('click', () => openPage('att'));
 $('eomBack').addEventListener('click', closePage);
 $('attBack').addEventListener('click', closePage);
+$('fixBtn').addEventListener('click', () => openPage('fix'));
+$('fixBack').addEventListener('click', closePage);
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return closePage();
-  if (page !== 'att') return;
+  if (page !== 'att' && page !== 'fix') return;
   showCtl();
+  if (page === 'fix') return;
   // pages of a file from the TV's own remote or a keyboard (Arabic order: left is forward)
   if (!doc || !$('attPage').classList.contains('doc')) return;
   const dir = { ArrowLeft: 1, ArrowDown: 1, PageDown: 1, ArrowRight: -1, ArrowUp: -1, PageUp: -1 }[e.key];
@@ -200,12 +207,14 @@ addEventListener('keydown', (e) => {
 // over a video, «رجوع» and the sound button only come up for a few seconds after a tap (or a key on the remote)
 let ctlT;
 function showCtl() {
-  const pg = $('attPage');
+  if (!page) return;
+  const pg = $(PAGES[page].el);
   pg.classList.add('ctl');
   clearTimeout(ctlT);
   ctlT = setTimeout(() => pg.classList.remove('ctl'), 4000);
 }
 $('attPage').addEventListener('pointerdown', showCtl);
+$('fixPage').addEventListener('pointerdown', showCtl);
 
 function showEomPage() {
   if (page !== 'eom') return;
@@ -533,6 +542,14 @@ function leaving() {
   return true;
 }
 
+/* ---------- «شاشة ثابتة»: «قطار أهداف» over the whole screen (train.js). Its button shows once the pictures are here ---------- */
+const train = trainPage($('fixPage'));
+let trainTries = 0;
+async function loadTrain() {
+  try { await train.load(store.topic); $('fixBtn').hidden = false; stage.classList.add('has-fix'); if (page === 'fix') train.start(); }
+  catch (e) { note('train: ' + (e.message || e.name)); setTimeout(loadTrain, trainTries++ < 10 ? 20e3 : 5 * 60e3); }
+}
+
 /* ---------- the phone as a remote (signed item «attr», straight from the phone or over ntfy) ---------- */
 const remotes = new Set();
 const seenKey = () => 'scr:attr:' + (store ? store.topic : '');
@@ -547,16 +564,29 @@ function applyRemote() {
   pos = { r: it.r, pg: it.pg, hf: it.hf, z: it.z, rl: it.rl };
   ls.set(posKey(), pos);
   if (fresh && it.op) {
-    if (page === 'eom') closePage();
+    if (page && page !== 'att') closePage();
     if (!page) { if (hasAtt()) openPage('att'); else wantAtt = true; }
   } else if (fresh) { wantAtt = false; if (page === 'att') closePage(); }
   if (page === 'att') { showDoc(); showSite(); }
   tellRemotes();
 }
+// «شاشة ثابتة» opened or closed from the phone (signed item «fix»)
+let fixSeen = null;
+function applyFix() {
+  const e = store && store.map.get('fix'), k = 'scr:fix:' + (store ? store.topic : '');
+  if (fixSeen === null) fixSeen = ls.get(k, 0);
+  if (!e || e.it.v <= fixSeen) return;
+  fixSeen = e.it.v;
+  ls.set(k, fixSeen);
+  if (Math.abs(Date.now() - e.it.v) >= 10 * 60e3) return; // an old command found when the TV is switched on does nothing
+  if (e.it.op && page !== 'fix') { wantAtt = false; closePage(); openPage('fix'); }
+  else if (!e.it.op && page === 'fix') closePage();
+  tellRemotes();
+}
 function tellRemotes() {
   if (!remotes.size || !store) return;
   const p = posNow();
-  const m = JSON.stringify({ t: 'st', op: page === 'att' ? 1 : 0, r: p.r, pg: p.pg, hf: p.hf, z: p.z, rl: p.rl, here: ['doc', 'pics'].includes(attPick(store)?.k) ? !!doc && doc.hs === p.r : true });
+  const m = JSON.stringify({ t: 'st', fx: page === 'fix' ? 1 : 0, op: page === 'att' ? 1 : 0, r: p.r, pg: p.pg, hf: p.hf, z: p.z, rl: p.rl, here: ['doc', 'pics'].includes(attPick(store)?.k) ? !!doc && doc.hs === p.r : true });
   if (m === lastTold) return;
   lastTold = m;
   for (const c of remotes) { try { c.send(m); } catch { remotes.delete(c); } }
@@ -728,7 +758,7 @@ async function diag() {
   let est = null, saved = null;
   try { est = await navigator.storage.estimate(); } catch {}
   try { saved = want ? !!(await vdb.get(want.hs)) : null; } catch {}
-  return { t: 'diag', ver: 9, doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
+  return { t: 'diag', ver: 10, doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, train: { ready: train.ready, people: train.people, fps: train.fps }, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
     vid: vid && { hs: vid.hs.slice(0, 8), from: vid.from }, want: want && want.hs.slice(0, 8),
     el: { t: +v.currentTime.toFixed(1), dur: +(v.duration || 0).toFixed(1), paused: v.paused, err: v.error && v.error.code, rs: v.readyState, ns: v.networkState, size: v.videoWidth + 'x' + v.videoHeight, muted: v.muted },
     est: est && { usedMB: Math.round(est.usage / 1e6), quotaMB: Math.round(est.quota / 1e6) },
@@ -1101,7 +1131,7 @@ setTimeout(() => { $('hint').style.opacity = 0; }, 12000);
 addEventListener('hashchange', () => location.reload());
 
 /* ---------- go ---------- */
-function onItems() { applyRemote(); draw(); syncVideo(); syncDoc(); }
+function onItems() { applyRemote(); applyFix(); draw(); syncVideo(); syncDoc(); }
 const topic = readTopic();
 const redraw = () => { docAt = ''; quoteShown = eomPageKey = attPageKey = undefined; draw(); };
 document.fonts?.ready.then(redraw);
@@ -1112,6 +1142,8 @@ if (!topic) {
   vdb = videoDB(topic);
   store = new Store(topic, { onChange: () => onItems(), onStatus: setStatus });
   setView(view);
+  if (new URLSearchParams(location.hash.slice(1)).get('p') === 'fix') openPage('fix'); // it was open before a reload
+  loadTrain();
   store.start();
   videoReceiver(topic);
 }

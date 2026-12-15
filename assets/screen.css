@@ -222,7 +222,7 @@ bdi{unicode-bidi:isolate}
 .hint{position:absolute;right:50%;transform:translateX(50%);bottom:12px;font-size:20px;color:var(--muted);transition:opacity .6s}
 
 /* full pages over the board: employee of the month, «المرفق», pairing */
-.page-on .top,.page-on .view,.page-on #switch,.page-on #attBtn,.pairing .top,.pairing .view,.pairing #switch,.pairing #attBtn{visibility:hidden}
+.page-on .top,.page-on .view,.page-on #switch,.page-on #attBtn,.page-on #fixBtn,.pairing .top,.pairing .view,.pairing #switch,.pairing #attBtn,.pairing #fixBtn{visibility:hidden}
 
 /* employee of the month page (and «المرفق», which uses the same frame) */
 #eomPage,#attPage{position:absolute;inset:0;padding:52px 96px 86px;display:flex;flex-direction:column;animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) both}
@@ -243,7 +243,7 @@ bdi{unicode-bidi:isolate}
 #eomMsg{margin:0;font-size:46px;font-weight:500;line-height:1.75;color:var(--sub);max-width:1040px;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;padding:.06em 0 .22em}
 .eomp-mark{position:absolute;left:-130px;bottom:-170px;width:760px;opacity:.05;pointer-events:none}
-#eomBack,#attBack{bottom:24px}
+#eomBack,#attBack,#fixBack{bottom:24px}
 
 /* «المرفق» page: the photo keeps its own shape (sized in screen.js), title and words beside it */
 .attp-in{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:110px;align-items:center}
@@ -254,12 +254,12 @@ bdi{unicode-bidi:isolate}
 #attPage.vid{padding:0;background:#000;animation:none}
 #attPage.vid>:not(#attVid):not(.switch){display:none}
 #attPage.vid #attVid{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
+#fixPage .switch,#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
   opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s,background .2s,color .2s}
-#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
+#fixPage.ctl .switch,#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
 #attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.9);border:1.5px solid rgba(255,255,255,.3)}
-#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
-#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
+#fixPage:not(.ctl),#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
+#fixPage .switch:hover,#fixPage .switch:focus-visible,#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
 /* «المرفق» file: one page picture over the whole screen; the buttons come up for a few seconds like over a video */
 #docBox,#attSite{display:none;position:absolute;inset:0;overflow:hidden}
 #attPage.doc,#attPage.link{padding:0;background:#0B0320;animation:none}
@@ -305,3 +305,22 @@ bdi{unicode-bidi:isolate}
 #pair .qr{background:#fff;border-radius:40px;padding:40px;display:flex;flex-direction:column;align-items:center;gap:26px;color:var(--deep);font-size:30px;font-weight:700;text-align:center;border:1px solid var(--line)}
 #pair .qr #qr{width:420px;height:420px}
 #pair .qr #qr img,#pair .qr #qr canvas{width:420px!important;height:420px!important;display:block}
+
+/* «شاشة ثابتة»: its own pill beside «المرفق», and a full page with nothing on it but the train and the city (train.js) */
+.switch.fixb{left:auto;right:64px}
+.has-att .switch.fixb{right:212px}
+.has-fix .status{right:268px}
+.has-fix.has-att .status{right:416px}
+#fixPage{position:absolute;inset:0;overflow:hidden;background:#070117;animation:fadeIn .8s ease-out both}
+@keyframes fadeIn{from{opacity:0}}
+#fixPage>img{position:absolute;left:0;top:0;display:block}
+#fixPage .tr-la{animation:lamps 5.5s ease-in-out infinite alternate}
+#fixPage .tr-lb{animation:lamps 7.5s -3s ease-in-out infinite alternate}
+@keyframes lamps{from{opacity:.08}to{opacity:.9}}
+.tr-run{position:absolute;inset:0;z-index:0;display:none}
+.tr-run.on{display:block}
+.tr-car{position:absolute;left:464.17px;top:563.0px;width:804.71px;height:464.12px;transform-origin:2484.93px 303.03px;will-change:transform}
+.tr-head{left:-394.2px;top:503.0px;width:1662.94px;height:524.12px;transform-origin:3343.3px 363.03px}
+#fixPage>.tr-wall{z-index:1;top:919px}
+@media(prefers-reduced-motion:reduce){#fixPage img{animation:none!important}}
+#fixBack{z-index:2}

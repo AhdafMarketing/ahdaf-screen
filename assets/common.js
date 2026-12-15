@@ -128,7 +128,7 @@ const PIECE = { eomc: /^eom-\d\d?$/, attc: /^att-\d\d?$/ };
 const HEAD_OF = { eomc: 'eom', attc: 'att' };
 const dim = (v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 4000);
 // One-of-a-kind items that stay until changed (not tied to a day).
-const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attp', 'attl', 'attw', 'attr', 'gh']);
+const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attp', 'attl', 'attw', 'attr', 'fix', 'gh']);
 export const VMAX = 200 * 1024 * 1024; // biggest video the panel sends
 export const VLIB = 3; // videos kept in «المرفق»; one of them is on the screen
 export const DLIB = 3; // PDF files kept in «المرفق»
@@ -169,6 +169,8 @@ function valid(it) {
   if (it.x === 'attr') return it.id === 'attr' && (it.op === 0 || it.op === 1) && typeof it.r === 'string' && /^[a-z0-9]{0,64}$/.test(it.r)
     && Number.isInteger(it.pg) && it.pg >= 1 && it.pg <= DOC_MAX && (it.hf === 0 || it.hf === 1) && Number.isInteger(it.z) && it.z >= 0 && it.z <= 3
     && Number.isInteger(it.rl) && it.rl >= 0;
+  // «شاشة ثابتة» open or closed, from the phone
+  if (it.x === 'fix') return it.id === 'fix' && (it.op === 0 || it.op === 1);
   // the video store's key, locked (see sealToken)
   if (it.x === 'gh') return it.id === 'gh' && (!!it.del || (typeof it.iv === 'string' && /^[A-Za-z0-9+/]{16}$/.test(it.iv)
     && typeof it.e === 'string' && it.e.length <= 600 && /^[A-Za-z0-9+/=]+$/.test(it.e)));
@@ -524,7 +526,7 @@ export function pushVideo(c, raw, blob, onProg, hs) { // hs: which photo, when r
   return new Promise((res) => {
     let timer, started = false, over = false;
     const finish = (m) => { if (over) return; over = true; clearTimeout(timer); c.off('data', onData); c.off('close', onClose); res(m); };
-    const wait = () => { clearTimeout(timer); timer = setTimeout(() => finish({ t: 'lost' }), 60000); };
+    const wait = (ms = 60000) => { clearTimeout(timer); timer = setTimeout(() => finish({ t: 'lost' }), ms); };
     const nap = () => new Promise((r) => setTimeout(r, 15));
     const onClose = () => finish({ t: 'lost' });
     const onData = async (d) => {
@@ -549,7 +551,7 @@ export function pushVideo(c, raw, blob, onProg, hs) { // hs: which photo, when r
         } catch { finish({ t: 'lost' }); }
       } else if (m.t !== 'send') finish(m);
     };
-    wait();
+    wait(20000); // a screen that is on answers the first word at once
     c.on('close', onClose);
     c.on('data', onData);
     try { c.send(JSON.stringify({ t: 'hi', raw, hs })); } catch { finish({ t: 'lost' }); }
