@@ -94,7 +94,7 @@ function draw() {
 /* ---------- داكن / عادي, chosen in the panel ---------- */
 let themeShown;
 function applyTheme() {
-  const th = themeNow(store);
+  const th = page === 'fix' ? 'dark' : themeNow(store); // it is night behind the train
   if (th === themeShown) return;
   themeShown = th;
   document.documentElement.dataset.theme = th;
@@ -169,6 +169,8 @@ function openPage(p) {
   pageUntil = fixed ? Infinity : Date.now() + ROTATE;
   eomPageKey = attPageKey = null;
   stage.classList.add('page-on');
+  stage.classList.toggle('fix-on', p === 'fix'); // the board's own header stays up over the train
+  applyTheme();
   $(PAGES[p].el).hidden = false;
   $(PAGES[p].back).innerHTML = (fixed ? '' : `<i class="prog" style="--secs:${ROTATE / 1000}s"></i>`) + `${ICON.back}<span>رجوع</span>`;
   if (fixed) pageInLink(p);
@@ -183,7 +185,7 @@ function closePage() {
   if (page === 'att') { stopVid(); closeSite(); }
   if (page === 'fix') train.stop();
   page = null;
-  stage.classList.remove('page-on');
+  stage.classList.remove('page-on', 'fix-on');
   setView(view, true);
   tellRemotes();
 }

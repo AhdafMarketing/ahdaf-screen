@@ -324,3 +324,6 @@ bdi{unicode-bidi:isolate}
 #fixPage>.tr-wall{z-index:1;top:919px}
 @media(prefers-reduced-motion:reduce){#fixPage img{animation:none!important}}
 #fixBack{z-index:2}
+/* over the train: the logo, the employee of the month, the quote, the date and the clock stay where they are on the board */
+.fix-on .top{visibility:visible;z-index:3;pointer-events:none}
+.fix-on .brand .what,.fix-on .brand .logo~.sep{display:none}
