@@ -4,11 +4,11 @@
 import { now, D, weekday, hijriParts, gregParts, clock } from './common.js';
 const FILE = 'assets/lineup/people.bin';
 
-// the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the bench
-const SPOTS = [[158, 534], [452, 122], [452, 379], [452, 636], [452, 893], [762, 212], [762, 522], [762, 832], [1066, 292], [1066, 742], [1440, 520],
-  [1658, 922], [1482, 922], [1306, 922]];
+// the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the names under the bench
+const SPOTS = [[158, 380], [600, 106], [392, 262], [392, 502], [600, 630], [850, 114], [850, 366], [850, 618], [1130, 232], [1130, 540], [1490, 390],
+  [1570, 1011], [1400, 1011], [1230, 1011]];
 const NET = [[0, 2], [0, 3], [1, 2], [2, 3], [3, 4], [1, 5], [2, 5], [2, 6], [3, 6], [3, 7], [4, 7], [5, 6], [6, 7], [5, 8], [6, 8], [6, 9], [7, 9], [8, 9], [8, 10], [9, 10]];
-const OX = 66, GX = 1820, CY = 540, GOAL = [1838, 540];
+const OX = 66, GX = 1820, CY = 393, GOAL = [1838, 393];
 const PASS = 620, REST = 4200; // one pass, and the calm between two attacks
 
 async function unlock(topic) {
@@ -25,8 +25,8 @@ async function unlock(topic) {
 }
 
 function goal(x, s) { // the posts and the net, seen from above
-  const w = 125, d = 60 * s; let net = '';
-  for (let i = 0; i <= 25; i++) { const y = CY - w + i * 10; net += `M${x} ${y}L${x + d} ${y + (i * 10 < w ? 1 : -1) * 7 * Math.abs(w - i * 10) / w}`; }
+  const w = 90, d = 60 * s; let net = '';
+  for (let i = 0; i <= 18; i++) { const y = CY - w + i * 10; net += `M${x} ${y}L${x + d} ${y + (i * 10 < w ? 1 : -1) * 7 * Math.abs(w - i * 10) / w}`; }
   for (let j = 1; j < 7; j++) net += `M${x + j * 9 * s} ${CY - w + j}V${CY + w - j}`;
   const frame = `M${x} ${CY - w}L${x + d} ${CY - w + 6.5}V${CY + w - 6.5}L${x} ${CY + w}`;
   return `<path d="${frame}Z" fill="#fff" opacity=".1"/><path d="${net}" stroke-width="1.3" opacity=".85"/><path d="${frame}" stroke-width="4" stroke-linejoin="round"/><path d="M${x} ${CY - w - 4}V${CY + w + 4}" stroke-width="10" stroke-linecap="round"/>`;
@@ -93,22 +93,21 @@ export function lineupPage(view) {
   const me = {
     ready: false, fps: null, people: 0,
     async load(topic) {
-      const pitch = q('.lu-pitch');
-      if (pitch.complete && !pitch.naturalWidth) pitch.src = pitch.getAttribute('src'); // didn't arrive last time
+      const art = [...view.querySelectorAll('.lu-pitch, .lu-bench')];
+      for (const i of art) if (i.complete && !i.naturalWidth) i.src = i.getAttribute('src'); // didn't arrive last time
       const people = await unlock(topic);
-      const imgs = people.map((p) => Object.assign(new Image(), { alt: '', src: p.src }));
-      await Promise.all([pitch, ...imgs].map((i) => i.decode()));
+      const imgs = people.map((p) => p.r && Object.assign(new Image(), { alt: '', src: p.src }));
+      await Promise.all([...art, ...imgs].map((i) => i && i.decode()));
       q('.lu-lines').innerHTML = `<g stroke-width="3.5" stroke-dasharray="1.5 10" stroke-linecap="round" opacity=".9"><path d="${NET.map(([a, b]) => `M${SPOTS[a]}L${SPOTS[b]}`).join('')}"/></g>${goal(OX, -1)}${goal(GX, 1)}`;
       const box = q('.lu-team');
       box.textContent = '';
       spots = people.map((p, i) => {
         const el = document.createElement('div'), [x, y] = SPOTS[i], w = p.r * 2.6;
-        el.className = 'pl ' + (p.r > 120 ? 'l1' : p.r > 100 ? 'l2' : p.r > 85 ? 'l3' : p.r > 70 ? 'l4' : 'l5') + (i ? '' : ' gk');
+        el.className = 'pl ' + (p.r > 110 ? 'l1' : p.r > 90 ? 'l2' : p.r > 80 ? 'l3' : p.r ? 'l4' : 'l5') + (i ? '' : ' gk');
         el.style.cssText = `left:${x}px;top:${y}px`;
-        el.innerHTML = `<i class="halo" style="inset:${-p.r - 6}px"></i><i class="sh" style="inset:${-p.r * 1.3}px"></i><div class="pt" style="top:${p.r - 17}px"><b></b><span></span></div>`;
+        el.innerHTML = (p.r ? `<i class="halo" style="inset:${-p.r - 6}px"></i><i class="sh" style="inset:${-p.r * 1.3}px"></i>` : '') + `<div class="pt" style="top:${p.r && p.r - 17}px"><b></b><span></span></div>`;
         el.querySelector('b').textContent = p.n; el.querySelector('span').textContent = p.t;
-        imgs[i].style.cssText = `left:${-w / 2}px;top:${-w / 2}px;width:${w}px;height:${w}px`;
-        el.querySelector('.sh').after(imgs[i]);
+        if (p.r) { imgs[i].style.cssText = `left:${-w / 2}px;top:${-w / 2}px;width:${w}px;height:${w}px`; el.querySelector('.sh').after(imgs[i]); }
         box.append(el);
         return el;
       });
@@ -122,7 +121,7 @@ export function lineupPage(view) {
       spots.forEach((el, i) => run(el, [{ transform: 'translateY(-46px) scale(.7)', opacity: 0 }, { transform: 'translateY(5px) scale(1.04)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }],
         { duration: 620, delay: 250 + late[i] * 190 + (i % 4) * 45, easing: 'ease-out', fill: 'backwards' }));
       run(q('.sb'), [{ transform: 'translateX(120px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: 100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-      run(q('.bench'), [{ transform: 'translateX(120px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: 950, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      run(q('.lu-bench'), [{ transform: 'translateY(40px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: 850, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
       timer = setTimeout(attack, 2600);
       frames = since = 0; requestAnimationFrame(count);
     },
