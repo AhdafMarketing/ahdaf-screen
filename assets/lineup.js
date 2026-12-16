@@ -5,7 +5,7 @@ import { now, D, weekday, hijriParts, gregParts, clock } from './common.js';
 const FILE = 'assets/lineup/people.bin';
 
 // the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the three behind the line
-const SPOTS = [[160, 460], [458, 98], [458, 330], [458, 562], [458, 794], [776, 172], [776, 462], [776, 752], [1088, 262], [1088, 672], [1474, 480],
+const SPOTS = [[160, 446], [458, 98], [458, 330], [458, 562], [458, 794], [790, 160], [790, 446], [790, 732], [1120, 290], [1120, 602], [1450, 446],
   [1148, 990], [958, 990], [768, 990]];
 const NET = [[0, 2], [0, 3], [1, 2], [2, 3], [3, 4], [1, 5], [2, 5], [2, 6], [3, 6], [3, 7], [4, 7], [5, 6], [6, 7], [5, 8], [6, 8], [6, 9], [7, 9], [8, 9], [8, 10], [9, 10]];
 const OX = 66, GX = 1850, CY = 474.5, GOAL = [1868, 474.5];
@@ -52,9 +52,7 @@ export function lineupPage(view) {
   function tick() {
     const n = now(), c = clock(`${String(n.h).padStart(2, '0')}:${String(n.m).padStart(2, '0')}`);
     digits(q('.sb-hm'), c.hm);
-    digits(q('.sb-ss'), String(n.sec).padStart(2, '0'));
     q('.sb-ap').textContent = c.ap;
-    q('.sb-bar i').style.transform = `scaleX(${(n.sec + 1) / 60})`;
     if (n.date !== day) { // the date as a score: one month against the other
       day = n.date;
       const g = gregParts(day), h = hijriParts(day);
@@ -103,7 +101,7 @@ export function lineupPage(view) {
       box.textContent = '';
       spots = people.map((p, i) => {
         const el = document.createElement('div'), [x, y] = SPOTS[i], w = p.r * 2.6;
-        el.className = 'pl ' + (p.r > 120 ? 'l1' : p.r > 100 ? 'l2' : p.r > 85 ? 'l3' : p.r > 60 ? 'l4' : 'l5') + (i ? '' : ' gk');
+        el.className = 'pl ' + (p.r > 60 ? 'l4' : 'l5') + (i ? '' : ' gk');
         el.style.cssText = `left:${x}px;top:${y}px`;
         el.innerHTML = `<i class="halo" style="inset:${-p.r - 6}px"></i><i class="sh" style="inset:${-p.r * 1.3}px"></i><div class="pt" style="top:${p.r - (p.r > 60 ? 17 : 11)}px"><b></b><span></span></div>`;
         el.querySelector('b').textContent = p.n; el.querySelector('span').textContent = p.t;
