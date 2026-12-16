@@ -1122,6 +1122,7 @@ function attLinksPanel(getStore, toast) {
 function remotePanel(getStore, toast, onPic) {
   let rc = null, key, chain = Promise.resolve(), seq = 0, done = 0, states = [], lastRaw = null;
   // what the screens say wins over what this phone last sent (someone may have used the TV's own remote)
+  let fixWant = null; // what this phone just asked of «شاشة ثابتة», until the screens answer
   const take = () => {
     const s = states.find((x) => x.op) || states[0];
     if (s && done === seq) rc = { ...s };
@@ -1142,7 +1143,7 @@ function remotePanel(getStore, toast, onPic) {
     const n = now(), fresh = { op: 0, ...freshPos(n ? n.r : ''), here: true };
     if (!n) return fresh;
     let s = rc;
-    if (!s) { const e = getStore().map.get('attr'); s = e ? { ...e.it, op: Date.now() - e.it.v < 12 * 3600e3 ? e.it.op : 0, here: true } : fresh; }
+    if (!s) { const e = getStore().map.get('attr'); const f = getStore().map.get('fix')?.it; s = e ? { ...e.it, op: Date.now() - e.it.v < 12 * 3600e3 && !(f && f.op && f.v > e.it.v) ? e.it.op : 0, here: true } : fresh; }
     return s.r === n.r ? s : { ...fresh, op: s.op };
   }
   function send(patch, msg) {
@@ -1165,6 +1166,29 @@ function remotePanel(getStore, toast, onPic) {
       if (msg) toast(ok ? msg : 'ما فيه نت، وبيوصل للشاشة أول ما يرجع');
     }).catch(() => {}).then(() => { done = my; take(); });
   }
+  // «شاشة ثابتة» is open: what a screen says, else the last command sent (opening «المرفق» after it closes it)
+  function fixOpen() {
+    if (fixWant !== null) return !!fixWant;
+    if (states.length) return states.some((s) => s.fx);
+    const f = getStore()?.map.get('fix')?.it, a = getStore()?.map.get('attr')?.it;
+    return !!f && !!f.op && Date.now() - f.v < 12 * 3600e3 && !(a && a.op && a.v > f.v);
+  }
+  $('fixGo').onclick = async () => {
+    const st = getStore();
+    if (!st || fixWant !== null) return;
+    if (states.length && states.every((s) => s.fx === undefined)) return toast('الشاشة لسا على النسخة القديمة. حدّث صفحتها من التلفزيون');
+    fixWant = fixOpen() ? 0 : 1;
+    show();
+    const op = fixWant;
+    await (chain = chain.then(async () => { // one thing at a time on the line
+      const raw = await st.sealed({ id: 'fix', x: 'fix', op });
+      const direct = await line.say(raw), ok = (await st.post(raw)) || direct;
+      if (op && !states.length) rc = null; // it took the place of «المرفق»
+      toast(!ok ? 'ما فيه نت، وبيوصل للشاشة أول ما يرجع' : op ? 'انفتحت على الشاشة ✓' : 'انقفلت من الشاشة ✓');
+    }).catch(() => {}));
+    fixWant = null;
+    take();
+  };
   const step = (dir) => { const n = now(), s = state(); if (n && n.k === 'pics') return send({ pg: picStep(s, n.it.pt.length, dir).pg, hf: 0 }); if (n && n.k === 'doc') { const to = docStep(s, n.it.pt, dir); if (to.pg !== s.pg || to.hf !== s.hf) send({ pg: to.pg, hf: to.hf }); } };
   const zoom = (d) => { const s = state(), z = Math.min(SITE_ZOOM.length - 1, Math.max(0, s.z + d)); if (z !== s.z) send({ z }); };
   const leaves = (n) => n.k === 'link' && n.it.md === 'out';
@@ -1185,7 +1209,10 @@ function remotePanel(getStore, toast, onPic) {
 
   function show() {
     const n = now();
-    if (n) line.want(); // something to control: get in touch with the screens
+    if (getStore()) line.want(); // get in touch with the screens
+    const fx = fixOpen();
+    $('fixGo').textContent = fx ? 'اقفلها من الشاشة' : 'افتحها على الشاشة';
+    $('fixGo').disabled = fixWant !== null;
     const s = state(), open = !!n && !!s.op && !leaves(n);
     const st = getStore(), words = !!st && !!(attPhoto(st) || attText(st));
     onPic(open && n.k === 'pics' ? Math.min(s.pg, n.it.pt.length) : 0);
@@ -1241,7 +1268,7 @@ function screenLine(onStates) {
       try { m = JSON.parse(d); } catch { return; }
       if (m.t === 'st' && conns.has(c)) {
         const int = (v, lo, hi) => Math.min(hi, Math.max(lo, v | 0));
-        conns.get(c).st = { op: int(m.op, 0, 1), r: String(m.r || ''), pg: int(m.pg, 1, DOC_MAX), hf: int(m.hf, 0, 1), z: int(m.z, 0, 3), rl: int(m.rl, 0, 1e9), here: m.here !== false };
+        conns.get(c).st = { fx: m.fx === undefined ? undefined : int(m.fx, 0, 1), op: int(m.op, 0, 1), r: String(m.r || ''), pg: int(m.pg, 1, DOC_MAX), hf: int(m.hf, 0, 1), z: int(m.z, 0, 3), rl: int(m.rl, 0, 1e9), here: m.here !== false };
         told();
       } else if (m.t === 'ack' && acks) acks(c, m.v);
     });
@@ -1275,7 +1302,7 @@ function screenLine(onStates) {
     connect();
   });
   return {
-    want() { if (!asked) { asked = true; connect(); } },
+    want() { if (!asked) { asked = true; setTimeout(connect); } }, // not right away: the first call comes while this file is still loading
     tell(raw) { for (const c of open()) { try { c.send(JSON.stringify({ t: 'item', raw })); } catch {} } },
     // true when every open screen confirmed it (and no other screen seems to be there but out of reach)
     async say(raw) {

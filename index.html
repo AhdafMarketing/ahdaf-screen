@@ -49,6 +49,7 @@
 
   <button class="switch" id="switch" type="button"></button>
   <button class="switch att" id="attBtn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9"/></svg><span>المرفق</span></button>
+  <button class="switch fixb" id="fixBtn" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="12.5" rx="2.5"/><path d="M8.5 20.5h7M12 17v3.5"/></svg><span>شاشة ثابتة</span></button>
   <div class="status" id="status" hidden></div>
   <div class="hint" id="hint">اضغط في أي مكان لملء الشاشة</div>
 
@@ -84,6 +85,23 @@
     <div class="docnav" id="docNav" hidden><button class="switch" id="docPrev" type="button">السابق</button><span id="docNo"></span><button class="switch" id="docNext" type="button">التالي</button></div>
     <button class="switch" id="attBack" type="button"></button>
     <button class="switch snd" id="attSnd" type="button" hidden></button>
+  </section>
+
+  <section id="fixPage" hidden>
+    <img class="lu-pitch" src="assets/lineup/pitch.webp" alt=""><i class="lu-sweep"></i>
+    <svg class="lu-lines" viewBox="0 0 1920 1080" fill="none" stroke="#fff"></svg>
+    <i class="lu-net"></i><i class="lu-light"></i>
+    <div class="lu-team"></div>
+    <div class="sb"><!-- the match clock and the date (lineup.js) -->
+      <div class="sb-t"><span>تشكيلة</span><img src="assets/logo-white.svg" alt="أهداف"></div>
+      <div class="sb-c"><span class="sb-ap"></span><div class="sb-hm"></div><div class="sb-ss"></div><div class="sb-bar"><i></i></div></div>
+      <div class="sb-d">
+        <div class="sb-g"><p><span class="mo"></span><span class="yr"></span></p><b></b></div>
+        <span class="sb-day"></span>
+        <div class="sb-h"><b></b><p><span class="mo"></span><span class="yr"></span></p></div>
+      </div>
+    </div>
+    <button class="switch" id="fixBack" type="button"></button>
   </section>
 
   <div id="pair" hidden>

@@ -236,7 +236,7 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .hint{position:absolute;right:50%;transform:translateX(50%);bottom:12px;font-size:20px;color:var(--muted);transition:opacity .6s}
 
 /* full pages over the board: employee of the month, «المرفق», pairing */
-.page-on .top,.page-on .view,.page-on #switch,.page-on #attBtn,.pairing .top,.pairing .view,.pairing #switch,.pairing #attBtn{visibility:hidden}
+.page-on .top,.page-on .view,.page-on #switch,.page-on #attBtn,.page-on #fixBtn,.pairing .top,.pairing .view,.pairing #switch,.pairing #attBtn,.pairing #fixBtn{visibility:hidden}
 
 /* employee of the month page (and «المرفق», which uses the same frame) */
 #eomPage,#attPage{position:absolute;inset:0;padding:52px 96px 86px;display:flex;flex-direction:column;animation:fadeUp .7s cubic-bezier(.2,.7,.2,1) both}
@@ -257,7 +257,7 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 #eomMsg{margin:0;font-size:46px;font-weight:500;line-height:1.75;color:var(--sub);max-width:1040px;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;padding:.06em 0 .22em}
 .eomp-mark{position:absolute;left:-130px;bottom:-170px;width:760px;opacity:.05;pointer-events:none}
-#eomBack,#attBack{bottom:24px}
+#eomBack,#attBack,#fixBack{bottom:24px}
 
 /* «المرفق» page: the photo keeps its own shape (sized in screen.js), title and words beside it */
 .attp-in{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:110px;align-items:center}
@@ -268,12 +268,12 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 #attPage.vid{padding:0;background:#000;animation:none}
 #attPage.vid>:not(#attVid):not(.switch){display:none}
 #attPage.vid #attVid{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
+#fixPage .switch,#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
   opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s,background .2s,color .2s}
-#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
+#fixPage.ctl .switch,#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
 #attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.9);border:1.5px solid rgba(255,255,255,.3)}
-#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
-#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
+#fixPage:not(.ctl),#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
+#fixPage .switch:hover,#fixPage .switch:focus-visible,#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
 /* «المرفق» file: one page picture over the whole screen; the buttons come up for a few seconds like over a video */
 #docBox,#attSite{display:none;position:absolute;inset:0;overflow:hidden}
 #attPage.doc,#attPage.link{padding:0;background:#0B0320;animation:none}
@@ -319,3 +319,56 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 #pair .qr{background:#fff;border-radius:40px;padding:40px;display:flex;flex-direction:column;align-items:center;gap:26px;color:var(--deep);font-size:30px;font-weight:700;text-align:center;border:1px solid var(--line)}
 #pair .qr #qr{width:420px;height:420px}
 #pair .qr #qr img,#pair .qr #qr canvas{width:420px!important;height:420px!important;display:block}
+
+/* «شاشة ثابتة»: its own pill beside «المرفق», and «تشكيلة أهداف» over the whole screen (lineup.js) */
+.switch.fixb{left:auto;right:64px}
+.has-att .switch.fixb{right:212px}
+.has-fix .status{right:268px}
+.has-fix.has-att .status{right:416px}
+#fixPage{position:absolute;inset:0;overflow:hidden;background:#2A0254;animation:fadeIn .6s ease-out both;font-family:var(--display)}
+@keyframes fadeIn{from{opacity:0}}
+#fixPage i{position:absolute;display:block}
+.lu-pitch,.lu-lines{position:absolute;left:0;top:0;width:1920px;height:1080px;display:block}
+.lu-sweep{left:-300px;top:-400px;width:1500px;height:1900px;background:radial-gradient(closest-side,rgba(214,170,255,.2),transparent);animation:sweep 16s ease-in-out infinite alternate}
+@keyframes sweep{to{transform:translateX(1050px)}}
+.lu-net{left:1822px;top:420px;width:58px;height:240px;background:#fff;opacity:0}
+.lu-light{left:-150px;top:-9px;width:150px;height:18px;border-radius:9px;transform-origin:100% 50%;opacity:0;background:linear-gradient(90deg,transparent,rgba(233,214,255,.65) 78%,#fff)}
+/* a player: the picture with the head out of the ring, the name and the title */
+.pl{position:absolute;width:0;height:0}
+.pl>*{position:absolute}
+.pl .halo{border-radius:50%;border:5px solid #fff;opacity:0}
+.pl .sh{border-radius:50%;background:radial-gradient(closest-side,rgba(18,1,46,.78) 62%,transparent);transform:translateY(12px)}
+.pl .pt{left:0;transform:translateX(-50%);display:flex;flex-direction:column;text-align:center;white-space:nowrap;line-height:1.5;border-radius:8px;box-shadow:0 8px 18px rgba(18,1,46,.5)}
+.pl b{font-weight:700;color:#4C0192;background:#fff;padding:1px 16px 3px;border-radius:8px 8px 0 0}
+.pl span{font-family:var(--body);font-weight:700;color:#fff;background:#24044F;padding:2px 14px 6px;border-radius:0 0 8px 8px}
+.pl.gk b{background:#E6D3FF}.pl.gk span{background:#6A1EC8}
+.l1 .pt{min-width:248px}.l1 b{font-size:39px}.l1 span{font-size:24px}
+.l2 .pt{min-width:250px}.l2 b{font-size:31px}.l2 span{font-size:19px}
+.l3 .pt{min-width:212px}.l3 b{font-size:28px}.l3 span{font-size:18.5px}
+.l4 .pt{min-width:222px}.l4 b{font-size:26px}.l4 span{font-size:18px}
+.l5 .pt{min-width:176px}.l5 b{font-size:25px}.l5 span{font-size:17.5px}
+/* the scoreboard: the time is the match clock, the date is the score */
+.sb{position:absolute;right:34px;top:30px;width:662px;border-radius:18px;overflow:hidden;color:#fff;box-shadow:0 18px 44px rgba(18,1,46,.6)}
+.sb-t{height:66px;background:#24044F;display:flex;align-items:center;justify-content:center;gap:18px;font-weight:700;font-size:40px;line-height:1.5}
+.sb-t span{padding-bottom:6px}
+.sb-t img{height:41px;display:block}
+.sb-c{position:relative;height:178px;background:#fff;color:#4C0192;display:flex;align-items:center;justify-content:center;direction:ltr;font-weight:700;overflow:hidden}
+.sb-hm{display:flex;gap:2px;font-size:170px;line-height:178px;height:178px}
+.sb-c .dg,.sb-c .co{display:block;text-align:center}
+.sb-ss .dg{width:.56em}
+.sb-c b{display:block;font-weight:700}
+.sb-ap{font-size:54px;line-height:1.5;color:#8A3FE0;margin-right:18px;align-self:flex-end;margin-bottom:22px}
+.sb-ss{display:flex;font-size:76px;line-height:92px;height:92px;padding:0 13px;margin-left:22px;border-radius:14px;background:#4C0192;color:#fff;overflow:hidden}
+.sb-bar{position:absolute;left:0;right:0;bottom:0;height:7px;background:#E6D3FF}
+#fixPage .sb-bar i{inset:0;background:#8A3FE0;transform-origin:0 50%}
+.sb-d{height:112px;background:linear-gradient(180deg,#3A0778,#24044F);display:grid;grid-template-columns:1fr 168px 1fr;align-items:center}
+.sb-d>div{display:flex;align-items:center;justify-content:space-between}
+.sb-g{padding-right:20px}.sb-h{padding-left:20px}
+.sb-d b{flex:none;width:92px;height:84px;border-radius:12px;background:#fff;color:#4C0192;font-size:62px;line-height:80px;text-align:center;font-weight:700}
+.sb-d .sb-h b{background:#D9C2FF}
+.sb-d p{margin:0;padding:0 9px;flex:1;min-width:0;text-align:center;line-height:1.4}
+.sb-d .mo{display:block;font-weight:700;font-size:32px;white-space:nowrap;padding-bottom:2px}
+.sb-d .yr{display:block;font-size:23px;line-height:1.2;color:#D9C2FF}
+.sb-day{text-align:center;font-weight:700;font-size:40px;line-height:1.5;white-space:nowrap;padding-bottom:6px}
+@media(prefers-reduced-motion:reduce){.lu-sweep{animation:none}}
+#fixBack{z-index:2}

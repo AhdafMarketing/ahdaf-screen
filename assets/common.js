@@ -102,6 +102,9 @@ export const weekday = (ds) => wkF.format(D(ds));
 export const dayMonth = (ds) => dmF.format(D(ds));
 export const fullDate = (ds) => dmyF.format(D(ds));
 export const hijri = (ds) => (hijF ? hijF.format(D(ds)) : '');
+const partsOf = (f, ds) => Object.fromEntries(f.formatToParts(D(ds)).map((x) => [x.type, x.value]));
+export const gregParts = (ds) => partsOf(dmyF, ds);
+export const hijriParts = (ds) => (hijF ? partsOf(hijF, ds) : null);
 export function dayLabel(ds, today) {
   if (ds === today) return 'اليوم';
   if (ds === addDays(today, 1)) return 'بكرة';
@@ -128,7 +131,7 @@ const PIECE = { eomc: /^eom-\d\d?$/, attc: /^att-\d\d?$/ };
 const HEAD_OF = { eomc: 'eom', attc: 'att' };
 const dim = (v) => v === undefined || (Number.isInteger(v) && v >= 1 && v <= 4000);
 // One-of-a-kind items that stay until changed (not tied to a day).
-const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attp', 'attl', 'attw', 'attr', 'gh']);
+const FIXED = new Set(['eom', 'eomc', 'eomt', 'cfg', 'att', 'attc', 'attt', 'attv', 'attd', 'attp', 'attl', 'attw', 'attr', 'fix', 'gh']);
 export const VMAX = 200 * 1024 * 1024; // biggest video the panel sends
 export const VLIB = 3; // videos kept in «المرفق»; one of them is on the screen
 export const DLIB = 3; // PDF files kept in «المرفق»
@@ -169,6 +172,8 @@ function valid(it) {
   if (it.x === 'attr') return it.id === 'attr' && (it.op === 0 || it.op === 1) && typeof it.r === 'string' && /^[a-z0-9]{0,64}$/.test(it.r)
     && Number.isInteger(it.pg) && it.pg >= 1 && it.pg <= DOC_MAX && (it.hf === 0 || it.hf === 1) && Number.isInteger(it.z) && it.z >= 0 && it.z <= 3
     && Number.isInteger(it.rl) && it.rl >= 0;
+  // «شاشة ثابتة» open or closed, from the phone
+  if (it.x === 'fix') return it.id === 'fix' && (it.op === 0 || it.op === 1);
   // the video store's key, locked (see sealToken)
   if (it.x === 'gh') return it.id === 'gh' && (!!it.del || (typeof it.iv === 'string' && /^[A-Za-z0-9+/]{16}$/.test(it.iv)
     && typeof it.e === 'string' && it.e.length <= 600 && /^[A-Za-z0-9+/=]+$/.test(it.e)));
