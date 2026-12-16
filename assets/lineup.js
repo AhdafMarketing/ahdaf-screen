@@ -4,9 +4,9 @@
 import { now, D, weekday, hijriParts, gregParts, clock } from './common.js';
 const FILE = 'assets/lineup/people.bin';
 
-// the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the ones beside the pitch
-const SPOTS = [[158, 534], [452, 122], [452, 379], [452, 636], [452, 893], [762, 212], [762, 522], [762, 832], [1066, 292], [1066, 742], [1436, 562],
-  [1786, 900], [1568, 900], [1350, 900]];
+// the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the bench
+const SPOTS = [[158, 534], [452, 122], [452, 379], [452, 636], [452, 893], [762, 212], [762, 522], [762, 832], [1066, 292], [1066, 742], [1440, 520],
+  [1658, 922], [1482, 922], [1306, 922]];
 const NET = [[0, 2], [0, 3], [1, 2], [2, 3], [3, 4], [1, 5], [2, 5], [2, 6], [3, 6], [3, 7], [4, 7], [5, 6], [6, 7], [5, 8], [6, 8], [6, 9], [7, 9], [8, 9], [8, 10], [9, 10]];
 const OX = 66, GX = 1820, CY = 540, GOAL = [1838, 540];
 const PASS = 620, REST = 4200; // one pass, and the calm between two attacks
@@ -63,8 +63,8 @@ export function lineupPage(view) {
         q(s).hidden = !p;
         if (!p) continue;
         q(s + ' b').textContent = p.day; q(s + ' .mo').textContent = p.month; q(s + ' .yr').textContent = p.year;
-        const mo = q(s + ' .mo'); let f = 32; mo.style.fontSize = f + 'px';
-        while (mo.scrollWidth > mo.clientWidth && f > 19) mo.style.fontSize = --f + 'px';
+        const mo = q(s + ' .mo'); let f = 28; mo.style.fontSize = f + 'px';
+        while (mo.scrollWidth > mo.clientWidth && f > 17) mo.style.fontSize = --f + 'px';
       }
     }
     clearTimeout(clockT);
@@ -121,7 +121,8 @@ export function lineupPage(view) {
       const late = [0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 4, 5, 5, 5];
       spots.forEach((el, i) => run(el, [{ transform: 'translateY(-46px) scale(.7)', opacity: 0 }, { transform: 'translateY(5px) scale(1.04)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }],
         { duration: 620, delay: 250 + late[i] * 190 + (i % 4) * 45, easing: 'ease-out', fill: 'backwards' }));
-      run(q('.sb'), [{ transform: 'translateY(-60px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: 100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      run(q('.sb'), [{ transform: 'translateX(120px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: 100, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+      run(q('.bench'), [{ transform: 'translateX(120px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, delay: 950, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
       timer = setTimeout(attack, 2600);
       frames = since = 0; requestAnimationFrame(count);
     },

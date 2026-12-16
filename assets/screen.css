@@ -346,29 +346,32 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .l2 .pt{min-width:250px}.l2 b{font-size:31px}.l2 span{font-size:19px}
 .l3 .pt{min-width:212px}.l3 b{font-size:28px}.l3 span{font-size:18.5px}
 .l4 .pt{min-width:222px}.l4 b{font-size:26px}.l4 span{font-size:18px}
-.l5 .pt{min-width:176px}.l5 b{font-size:25px}.l5 span{font-size:17.5px}
-/* the scoreboard: the time is the match clock, the date is the score */
-.sb{position:absolute;right:34px;top:30px;width:662px;border-radius:18px;overflow:hidden;color:#fff;box-shadow:0 18px 44px rgba(18,1,46,.6)}
-.sb-t{height:66px;background:#24044F;display:flex;align-items:center;justify-content:center;gap:18px;font-weight:700;font-size:40px;line-height:1.5}
-.sb-t span{padding-bottom:6px}
-.sb-t img{height:41px;display:block}
-.sb-c{position:relative;height:178px;background:#fff;color:#4C0192;display:flex;align-items:center;justify-content:center;direction:ltr;font-weight:700;overflow:hidden}
-.sb-hm{display:flex;gap:2px;font-size:170px;line-height:178px;height:178px}
+.l5 .pt{min-width:160px}.l5 b{font-size:24px}.l5 span{font-size:16.5px;padding:2px 8px 6px;background:#6A1EC8}.l5 .sh{display:none}
+/* the scoreboard, like the corner of a match on TV: the clock, its seconds, the team; the date under it is the score */
+.sb{position:absolute;right:34px;top:34px;width:620px;border-radius:14px;overflow:hidden;color:#fff;background:#1C0340;box-shadow:0 14px 36px rgba(18,1,46,.6)}
+.sb-c{height:116px;display:flex;direction:ltr;font-weight:700}
+.sb-tm{flex:1;display:flex;align-items:center;justify-content:center;gap:14px}
+.sb-hm{display:flex;gap:1px;font-size:100px;line-height:116px;height:116px}
 .sb-c .dg,.sb-c .co{display:block;text-align:center}
+.sb-c .dg b,.sb-c .co b{display:block;font-weight:700}
+.sb-ap{font-size:38px;line-height:1.5;color:#C9A0FF;align-self:flex-end;margin-bottom:13px}
+.sb-ss{width:128px;display:flex;align-items:center;justify-content:center;font-size:56px;line-height:116px;background:#7A2BE0;overflow:hidden;clip-path:polygon(24px 0,100% 0,100% 100%,0 100%);padding-left:12px}
 .sb-ss .dg{width:.56em}
-.sb-c b{display:block;font-weight:700}
-.sb-ap{font-size:54px;line-height:1.5;color:#8A3FE0;margin-right:18px;align-self:flex-end;margin-bottom:22px}
-.sb-ss{display:flex;font-size:76px;line-height:92px;height:92px;padding:0 13px;margin-left:22px;border-radius:14px;background:#4C0192;color:#fff;overflow:hidden}
-.sb-bar{position:absolute;left:0;right:0;bottom:0;height:7px;background:#E6D3FF}
-#fixPage .sb-bar i{inset:0;background:#8A3FE0;transform-origin:0 50%}
-.sb-d{height:112px;background:linear-gradient(180deg,#3A0778,#24044F);display:grid;grid-template-columns:1fr 168px 1fr;align-items:center}
+.sb-t{width:176px;margin-left:-25px;background:#fff;color:#4C0192;clip-path:polygon(24px 0,100% 0,100% 100%,0 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding-left:14px;gap:3px;font-size:36px;line-height:1.35}
+.sb-t img{height:33px;display:block}
+.sb-bar{position:relative;height:5px;background:rgba(255,255,255,.16)}
+#fixPage .sb-bar i{inset:0;background:#C9A0FF;transform-origin:0 50%}
+.sb-d{height:80px;background:linear-gradient(180deg,#3A0778,#24044F);display:grid;grid-template-columns:1fr 150px 1fr;align-items:center}
 .sb-d>div{display:flex;align-items:center;justify-content:space-between}
-.sb-g{padding-right:20px}.sb-h{padding-left:20px}
-.sb-d b{flex:none;width:92px;height:84px;border-radius:12px;background:#fff;color:#4C0192;font-size:62px;line-height:80px;text-align:center;font-weight:700}
+.sb-g{padding-right:16px}.sb-h{padding-left:16px}
+.sb-d b{flex:none;width:72px;height:58px;border-radius:9px;background:#fff;color:#4C0192;font-size:45px;line-height:55px;text-align:center;font-weight:700}
 .sb-d .sb-h b{background:#D9C2FF}
-.sb-d p{margin:0;padding:0 9px;flex:1;min-width:0;text-align:center;line-height:1.4}
-.sb-d .mo{display:block;font-weight:700;font-size:32px;white-space:nowrap;padding-bottom:2px}
-.sb-d .yr{display:block;font-size:23px;line-height:1.2;color:#D9C2FF}
-.sb-day{text-align:center;font-weight:700;font-size:40px;line-height:1.5;white-space:nowrap;padding-bottom:6px}
+.sb-d p{margin:0;padding:0 8px;flex:1;min-width:0;text-align:center;line-height:1.35}
+.sb-d .mo{display:block;font-weight:700;font-size:28px;white-space:nowrap}
+.sb-d .yr{display:block;font-size:19px;line-height:1.15;color:#D9C2FF}
+.sb-day{text-align:center;font-weight:700;font-size:34px;line-height:1.5;white-space:nowrap;padding-bottom:5px}
+/* the bench: the same plate as the scoreboard, the three sit on it */
+.bench{position:absolute;right:34px;top:832px;width:672px;height:212px;border-radius:14px;overflow:hidden;background:rgba(28,3,64,.9);box-shadow:0 14px 36px rgba(18,1,46,.5)}
+.bench span{position:absolute;right:0;top:0;bottom:0;width:138px;background:#fff;color:#4C0192;clip-path:polygon(24px 0,100% 0,100% 100%,0 100%);display:flex;align-items:center;justify-content:center;padding:0 0 8px 14px;font-weight:700;font-size:31px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){.lu-sweep{animation:none}}
 #fixBack{z-index:2}
