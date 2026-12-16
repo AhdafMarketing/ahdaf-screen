@@ -5,10 +5,10 @@ import { now, D, weekday, hijriParts, gregParts, clock } from './common.js';
 const FILE = 'assets/lineup/people.bin';
 
 // the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the three behind the line
-const SPOTS = [[158, 440], [452, 98], [452, 316], [452, 534], [452, 752], [762, 160], [762, 440], [762, 720], [1066, 250], [1066, 640], [1440, 455],
-  [1153, 970], [943, 970], [733, 970]];
+const SPOTS = [[160, 460], [458, 98], [458, 330], [458, 562], [458, 794], [776, 172], [776, 462], [776, 752], [1088, 262], [1088, 672], [1474, 480],
+  [1148, 990], [958, 990], [768, 990]];
 const NET = [[0, 2], [0, 3], [1, 2], [2, 3], [3, 4], [1, 5], [2, 5], [2, 6], [3, 6], [3, 7], [4, 7], [5, 6], [6, 7], [5, 8], [6, 8], [6, 9], [7, 9], [8, 9], [8, 10], [9, 10]];
-const OX = 66, GX = 1820, CY = 453, GOAL = [1838, 453];
+const OX = 66, GX = 1850, CY = 474.5, GOAL = [1868, 474.5];
 const PASS = 620, REST = 4200; // one pass, and the calm between two attacks
 
 async function unlock(topic) {
@@ -105,7 +105,7 @@ export function lineupPage(view) {
         const el = document.createElement('div'), [x, y] = SPOTS[i], w = p.r * 2.6;
         el.className = 'pl ' + (p.r > 120 ? 'l1' : p.r > 100 ? 'l2' : p.r > 85 ? 'l3' : p.r > 60 ? 'l4' : 'l5') + (i ? '' : ' gk');
         el.style.cssText = `left:${x}px;top:${y}px`;
-        el.innerHTML = `<i class="halo" style="inset:${-p.r - 6}px"></i><i class="sh" style="inset:${-p.r * 1.3}px"></i><div class="pt" style="top:${p.r - 17}px"><b></b><span></span></div>`;
+        el.innerHTML = `<i class="halo" style="inset:${-p.r - 6}px"></i><i class="sh" style="inset:${-p.r * 1.3}px"></i><div class="pt" style="top:${p.r - (p.r > 60 ? 17 : 11)}px"><b></b><span></span></div>`;
         el.querySelector('b').textContent = p.n; el.querySelector('span').textContent = p.t;
         imgs[i].style.cssText = `left:${-w / 2}px;top:${-w / 2}px;width:${w}px;height:${w}px`;
         el.querySelector('.sh').after(imgs[i]);

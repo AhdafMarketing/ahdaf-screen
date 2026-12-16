@@ -331,7 +331,7 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .lu-pitch,.lu-lines{position:absolute;left:0;top:0;width:1920px;height:1080px;display:block}
 .lu-sweep{left:-300px;top:-400px;width:1500px;height:1900px;background:radial-gradient(closest-side,rgba(214,170,255,.2),transparent);animation:sweep 16s ease-in-out infinite alternate}
 @keyframes sweep{to{transform:translateX(1050px)}}
-.lu-net{left:1822px;top:347px;width:58px;height:212px;background:#fff;opacity:0}
+.lu-net{left:1852px;top:369px;width:58px;height:212px;background:#fff;opacity:0}
 .lu-light{left:-150px;top:-9px;width:150px;height:18px;border-radius:9px;transform-origin:100% 50%;opacity:0;background:linear-gradient(90deg,transparent,rgba(233,214,255,.65) 78%,#fff)}
 /* a player: the picture with the head out of the ring, the name and the title */
 .pl{position:absolute;width:0;height:0}
@@ -345,8 +345,8 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .l1 .pt{min-width:248px}.l1 b{font-size:39px}.l1 span{font-size:24px}
 .l2 .pt{min-width:250px}.l2 b{font-size:31px}.l2 span{font-size:19px}
 .l3 .pt{min-width:212px}.l3 b{font-size:28px}.l3 span{font-size:18.5px}
-.l4 .pt{min-width:216px}.l4 b{font-size:25px;line-height:1.45}.l4 span{font-size:17.5px;line-height:1.45}
-.l5 .pt{min-width:172px}.l5 b{font-size:23px;line-height:1.4;padding-top:2px}.l5 span{font-size:16.5px;line-height:1.4;padding:1px 8px 5px;background:#6A1EC8}
+.l4 .pt{min-width:222px}.l4 b{font-size:26px;line-height:1.45}.l4 span{font-size:18px;line-height:1.45}
+.l5 .pt{min-width:160px}.l5 b{font-size:20px;line-height:1.35;padding:1px 12px 1px}.l5 span{font-size:15.5px;line-height:1.35;padding:1px 8px 4px;background:#6A1EC8}
 /* the scoreboard, like the corner of a match on TV: the clock, its seconds, the team; the date under it is the score */
 .sb{position:absolute;right:34px;top:34px;width:620px;border-radius:14px;overflow:hidden;color:#fff;background:#1C0340;box-shadow:0 14px 36px rgba(18,1,46,.6)}
 .sb-c{height:116px;display:flex;direction:ltr;font-weight:700}
