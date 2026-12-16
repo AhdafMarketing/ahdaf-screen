@@ -1,7 +1,7 @@
 import { Store, ls, esc, okTopic, now, addDays, toMin, clock, fmtT, weekday, dayMonth, fullDate, hijri, dayLabel,
   durText, countText, endMin, byTime, typeOf, typeName, pairListen, DEPS, depName, isTask, isSched, taskVisible, taskText, eomPhoto, eomText, attPhoto, attText, quoteOf, themeNow,
-  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js';
-import { lineupPage } from './lineup.js';
+  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js?v=20261216-125029';
+import { lineupPage } from './lineup.js?v=20261216-125029';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');

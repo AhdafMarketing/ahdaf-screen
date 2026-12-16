@@ -1,7 +1,7 @@
 import { Store, TYPES, ls, esc, okTopic, makeSigner, now, addDays, toMin, fromMin, clock, fmtT, weekday, dayMonth,
   dayLabel, countText, endMin, byTime, typeOf, typeName, pairSend, DEPS, depName, taskVisible, taskText, isSched, eomPhoto, eomText, attPhoto, attText, writtenQuote, autoQuote, themeSetting, MAXP,
   attVideo, attVideos, attPick, attPhotos, attDocs, attLinks, fileHashes, fileOf, PICS, PMAX, picStep, freshPos, mediaGet, PAGES_MT, DOC_MAX, packPages, readPages, pagePic, docStep, SITE_ZOOM, readLink, videoDB, videoPeerId, sha256hex, reach, pushVideo, VSLOTS,
-  MEDIA_API, MEDIA_MAX, MEDIA_PART, mediaParts, mediaPath, mediaToken, sealToken, ghHeaders, pullVideo } from './common.js';
+  MEDIA_API, MEDIA_MAX, MEDIA_PART, mediaParts, mediaPath, mediaToken, sealToken, ghHeaders, pullVideo } from './common.js?v=20261216-125029';
 
 const $ = (id) => document.getElementById(id);
 const TIMES = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
