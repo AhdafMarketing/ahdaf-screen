@@ -331,7 +331,7 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .lu-pitch,.lu-lines{position:absolute;left:0;top:0;width:1920px;height:1080px;display:block}
 .lu-sweep{left:-300px;top:-400px;width:1500px;height:1900px;background:radial-gradient(closest-side,rgba(214,170,255,.2),transparent);animation:sweep 16s ease-in-out infinite alternate}
 @keyframes sweep{to{transform:translateX(1050px)}}
-.lu-net{left:1822px;top:306px;width:58px;height:174px;background:#fff;opacity:0}
+.lu-net{left:1822px;top:347px;width:58px;height:212px;background:#fff;opacity:0}
 .lu-light{left:-150px;top:-9px;width:150px;height:18px;border-radius:9px;transform-origin:100% 50%;opacity:0;background:linear-gradient(90deg,transparent,rgba(233,214,255,.65) 78%,#fff)}
 /* a player: the picture with the head out of the ring, the name and the title */
 .pl{position:absolute;width:0;height:0}
@@ -345,10 +345,10 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .l1 .pt{min-width:248px}.l1 b{font-size:39px}.l1 span{font-size:24px}
 .l2 .pt{min-width:250px}.l2 b{font-size:31px}.l2 span{font-size:19px}
 .l3 .pt{min-width:212px}.l3 b{font-size:28px}.l3 span{font-size:18.5px}
-.l4 .pt{min-width:222px}.l4 b{font-size:26px}.l4 span{font-size:18px}
-.l5 .pt{min-width:156px}.l5 b{font-size:22px;line-height:1.4;padding-top:3px}.l5 span{font-size:15.5px;line-height:1.4;padding:1px 6px 5px;background:#6A1EC8}
+.l4 .pt{min-width:216px}.l4 b{font-size:25px;line-height:1.45}.l4 span{font-size:17.5px;line-height:1.45}
+.l5 .pt{min-width:172px}.l5 b{font-size:23px;line-height:1.4;padding-top:2px}.l5 span{font-size:16.5px;line-height:1.4;padding:1px 8px 5px;background:#6A1EC8}
 /* the scoreboard, like the corner of a match on TV: the clock, its seconds, the team; the date under it is the score */
-.sb{position:absolute;left:66px;top:870px;width:620px;border-radius:14px;overflow:hidden;color:#fff;background:#1C0340;box-shadow:0 14px 36px rgba(18,1,46,.6)}
+.sb{position:absolute;right:34px;top:34px;width:620px;border-radius:14px;overflow:hidden;color:#fff;background:#1C0340;box-shadow:0 14px 36px rgba(18,1,46,.6)}
 .sb-c{height:116px;display:flex;direction:ltr;font-weight:700}
 .sb-tm{flex:1;display:flex;align-items:center;justify-content:center;gap:14px}
 .sb-hm{display:flex;gap:1px;font-size:100px;line-height:116px;height:116px}
@@ -370,11 +370,5 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .sb-d .mo{display:block;font-weight:700;font-size:28px;white-space:nowrap}
 .sb-d .yr{display:block;font-size:19px;line-height:1.15;color:#D9C2FF}
 .sb-day{text-align:center;font-weight:700;font-size:34px;line-height:1.5;white-space:nowrap;padding-bottom:5px}
-/* outside the pitch: the board along the touchline, and the bench in front of it (a render: the seats and who sits on them) */
-.lu-board{position:absolute;left:0;top:794px;width:1920px;height:66px;background:linear-gradient(180deg,#7A2BE0,#5A12B4);border-top:4px solid #C9A0FF;box-shadow:0 12px 26px rgba(8,0,24,.6);color:#fff}
-.lu-board>*{position:absolute;top:0;line-height:56px;font-weight:700;white-space:nowrap}
-.lu-board span{left:66px;width:620px;text-align:center;font-size:33px;font-weight:500}
-.lu-board b{left:700px;top:-4px;width:216px;height:66px;line-height:60px;text-align:center;font-size:40px;background:#fff;color:#4C0192;clip-path:polygon(22px 0,100% 0,calc(100% - 22px) 100%,0 100%)}
-.lu-bench{position:absolute;left:968px;top:718px;width:864px;height:297px}
 @media(prefers-reduced-motion:reduce){.lu-sweep{animation:none}}
-#fixPage #fixBack{z-index:2;left:auto;right:24px;top:24px;bottom:auto}
+#fixBack{z-index:2}
