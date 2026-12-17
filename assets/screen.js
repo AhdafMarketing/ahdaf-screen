@@ -1,7 +1,8 @@
 import { Store, ls, esc, okTopic, now, addDays, toMin, clock, fmtT, weekday, dayMonth, fullDate, hijri, dayLabel,
   durText, countText, endMin, byTime, typeOf, typeName, pairListen, DEPS, depName, isTask, isSched, taskVisible, taskText, eomPhoto, eomText, attPhoto, attText, quoteOf, themeNow,
-  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js?v=20261216-125029';
-import { lineupPage } from './lineup.js?v=20261216-125029';
+  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js?v=20261217-125233';
+import { lineupPage } from './lineup.js?v=20261217-125233';
+import { castView } from './cast.js?v=20261217-125233';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -51,7 +52,7 @@ function tick() {
     else if (Date.now() >= nextSwitch) setView(view === 'tasks' ? 'sched' : 'tasks', true);
   }
   // fresh page once a night so updates to the screen itself arrive
-  if (n.h === 4 && n.m === 0 && performance.now() > 120e3) location.reload();
+  if (n.h === 4 && n.m === 0 && performance.now() > 120e3 && !cast.on) location.reload();
 }
 
 /* ---------- board ---------- */
@@ -142,7 +143,7 @@ const lines = (() => {
   }
   function frame(ts) {
     requestAnimationFrame(frame);
-    if (document.hidden || page === 'fix' || ts - last < 33) return; // ~30 fps is plenty for slow lines; the pitch covers them
+    if (document.hidden || page === 'fix' || page === 'cast' || ts - last < 33) return; // ~30 fps is plenty for slow lines; the pitch covers them
     last = ts;
     paint(ts / 1000);
   }
@@ -156,7 +157,8 @@ const lines = (() => {
 let page = null, pageUntil = 0, eomPageKey, attPageKey;
 let wantAtt = new URLSearchParams(location.hash.slice(1)).get('p') === 'att';
 const PAGES = { eom: { el: 'eomPage', back: 'eomBack', show: () => showEomPage() }, att: { el: 'attPage', back: 'attBack', show: () => showAttPage() },
-  fix: { el: 'fixPage', back: 'fixBack', show: () => lineup.start() } };
+  fix: { el: 'fixPage', back: 'fixBack', show: () => lineup.start() }, cast: { el: 'castPage', back: 'castBack', show: () => {} } };
+let under = null; // what the laptop's screen came over: it comes back when the laptop is done
 function pageInLink(p) {
   const q = new URLSearchParams(location.hash.slice(1));
   if (p) q.set('p', p); else q.delete('p');
@@ -172,7 +174,7 @@ function openPage(p) {
   stage.classList.add('page-on');
   $(PAGES[p].el).hidden = false;
   $(PAGES[p].back).innerHTML = (fixed ? '' : `<i class="prog" style="--secs:${ROTATE / 1000}s"></i>`) + `${ICON.back}<span>رجوع</span>`;
-  if (fixed) pageInLink(p);
+  if (fixed) pageInLink(p === 'cast' ? under : p); // the laptop's screen can't survive a reload; what was under it can
   PAGES[p].show();
   if (fixed) showCtl();
   tellRemotes();
@@ -183,11 +185,30 @@ function closePage() {
   if (page !== 'eom') { pageInLink(null); clearTimeout(ctlT); $(PAGES[page].el).classList.remove('ctl'); }
   if (page === 'att') { stopVid(); closeSite(); }
   if (page === 'fix') lineup.stop();
+  const was = page;
   page = null;
+  if (was === 'cast') cast.stop('tv');
   stage.classList.remove('page-on');
   setView(view, true);
   tellRemotes();
 }
+// the laptop's screen goes over whatever is open, and leaves it as it was
+function openCast() {
+  if (page === 'cast') return showCtl();
+  const u = page === 'att' || page === 'fix' ? page : null;
+  closePage();
+  under = u;
+  openPage('cast');
+}
+function leaveCast() {
+  if (page !== 'cast') return;
+  const u = under;
+  under = null;
+  closePage();
+  if (u) openPage(u);
+}
+$('castBack').addEventListener('click', leaveCast);
+$('castPage').addEventListener('pointerdown', showCtl);
 $('eomBtn').addEventListener('click', () => openPage('eom'));
 $('eomBtn').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') openPage('eom'); });
 $('attBtn').addEventListener('click', () => openPage('att'));
@@ -196,10 +217,10 @@ $('attBack').addEventListener('click', closePage);
 $('fixBtn').addEventListener('click', () => openPage('fix'));
 $('fixBack').addEventListener('click', closePage);
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') return closePage();
-  if (page !== 'att' && page !== 'fix') return;
+  if (e.key === 'Escape') return page === 'cast' ? leaveCast() : closePage();
+  if (page !== 'att' && page !== 'fix' && page !== 'cast') return;
   showCtl();
-  if (page === 'fix') return;
+  if (page !== 'att') return;
   // pages of a file from the TV's own remote or a keyboard (Arabic order: left is forward)
   if (!doc || !$('attPage').classList.contains('doc')) return;
   const dir = { ArrowLeft: 1, ArrowDown: 1, PageDown: 1, ArrowRight: -1, ArrowUp: -1, PageUp: -1 }[e.key];
@@ -551,6 +572,11 @@ async function loadLineup() {
   catch (e) { note('lineup: ' + (e.message || e.name)); setTimeout(loadLineup, lineupTries++ < 10 ? 20e3 : 5 * 60e3); }
 }
 
+/* ---------- «شاشة اللابتوب»: live from a laptop that has the panel open (cast.js) ---------- */
+const castConns = new Set();
+const cast = castView({ video: $('castVid'), box: $('castPage'), snd: $('castSnd'), open: openCast, close: leaveCast, note: (s) => note(s),
+  label: (muted) => (muted ? `${ICON.mute}<span>شغّل الصوت</span>` : `${ICON.snd}<span>اكتم الصوت</span>`) });
+
 /* ---------- the phone as a remote (signed item «attr», straight from the phone or over ntfy) ---------- */
 const remotes = new Set();
 const seenKey = () => 'scr:attr:' + (store ? store.topic : '');
@@ -749,9 +775,10 @@ async function checkVersion() {
     const v = (await r.text()).trim().slice(0, 40);
     if (!v) return;
     if (!verSeen) verSeen = v;
-    else if (v !== verSeen && !verReload) { note('new version ' + v + ', reloading in 11 min'); verReload = setTimeout(() => location.reload(), 11 * 60e3); }
+    else if (v !== verSeen && !verReload) { note('new version ' + v + ', reloading in 11 min'); verReload = setTimeout(freshPage, 11 * 60e3); }
   } catch {}
 }
+const freshPage = () => { if (cast.on) setTimeout(freshPage, 60e3); else location.reload(); }; // not in the middle of someone's laptop screen
 checkVersion();
 setInterval(checkVersion, 10 * 60e3);
 async function diag() {
@@ -759,7 +786,7 @@ async function diag() {
   let est = null, saved = null;
   try { est = await navigator.storage.estimate(); } catch {}
   try { saved = want ? !!(await vdb.get(want.hs)) : null; } catch {}
-  return { t: 'diag', ver: 11, doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, lineup: { ready: lineup.ready, people: lineup.people, fps: lineup.fps }, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
+  return { t: 'diag', ver: 12, cast: cast.info(), doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, lineup: { ready: lineup.ready, people: lineup.people, fps: lineup.fps }, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
     vid: vid && { hs: vid.hs.slice(0, 8), from: vid.from }, want: want && want.hs.slice(0, 8),
     el: { t: +v.currentTime.toFixed(1), dur: +(v.duration || 0).toFixed(1), paused: v.paused, err: v.error && v.error.code, rs: v.readyState, ns: v.networkState, size: v.videoWidth + 'x' + v.videoHeight, muted: v.muted },
     est: est && { usedMB: Math.round(est.usage / 1e6), quotaMB: Math.round(est.quota / 1e6) },
@@ -774,6 +801,7 @@ function videoReceiver(topic) {
   const start = async () => {
     const p = (peer = new Peer(await videoPeerId(topic, slot)));
     p.on('connection', (c) => takeVideo(c));
+    p.on('call', (c) => cast.call(c, castConns));
     p.on('open', () => { vpeer = p; vslot = slot; pullSoon(); });
     p.on('error', (e) => {
       if (e.type === 'unavailable-id') {
@@ -836,7 +864,7 @@ function pullOne(c, ctl, hs) {
 function takeVideo(conn, said) {
   let want = null, parts = [], got = 0, mark = 0;
   const say = (m) => { try { conn.send(JSON.stringify(m)); } catch {} if (said) said(m); };
-  conn.on('close', () => remotes.delete(conn));
+  conn.on('close', () => { remotes.delete(conn); if (castConns.delete(conn)) cast.gone(conn); });
   conn.on('data', async (d) => {
     if (typeof d !== 'string') {
       if (!want) return;
@@ -864,6 +892,7 @@ function takeVideo(conn, said) {
       return say({ t: 'send' });
     }
     if (m.t === 'diag') return say(await diag());
+    if (m.t === 'cast') { castConns.add(conn); return cast.hear(conn, m); }
     // the panel's remote: it hears what this screen shows, and its signed items arrive here without the round trip over ntfy
     if (m.t === 'watch') { remotes.add(conn); lastTold = ''; return tellRemotes(); }
     if (m.t === 'item' && typeof m.raw === 'string') {

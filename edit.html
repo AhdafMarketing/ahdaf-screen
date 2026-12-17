@@ -11,7 +11,7 @@
 <title>لوحة شاشة المكتب · أهداف</title>
 <link rel="icon" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/edit.css?v=20261216-125029">
+<link rel="stylesheet" href="assets/edit.css?v=20261217-125233">
 </head>
 <body>
 <header class="hdr">
@@ -122,6 +122,19 @@
     <button class="primary" id="fixGo" type="button">افتحها على الشاشة</button>
   </section>
 
+  <section class="card" id="castCard">
+    <div class="card-h"><h2>شاشة اللابتوب</h2><span class="castlive" id="castLive" hidden>على التلفزيون الآن</span></div>
+    <p class="help">اعرض شاشة لابتوبك على التلفزيون مباشرة. اضغط الزر، واختر الشاشة كاملة أو نافذة وحدة. وإذا تبي الصوت، فعّله من نفس النافذة.</p>
+    <div id="castPhone" hidden>
+      <p class="castnote">هذي تشتغل من اللابتوب. افتح لوحة التحكم من المتصفح عليه، ويطلع لك الزر هنا.</p>
+      <button class="ghost" id="castCopy" type="button">نسخ رابط اللوحة للابتوب</button>
+    </div>
+    <p class="castnote" id="castSt" role="status" hidden></p>
+    <p class="err" id="castErr" hidden></p>
+    <button class="primary" id="castGo" type="button">اعرض شاشة اللابتوب</button>
+    <button class="danger" id="castStop" type="button" hidden>وقّف العرض</button>
+  </section>
+
   <section class="card eomc" id="attCard">
     <div class="card-h"><h2>المرفق</h2></div>
     <p class="help">زر «المرفق» يطلع تحت يمين الشاشة أول ما تضيف شي هنا: صورة وكلام، أو صور، أو فيديو، أو ملف PDF، أو رابط. اختر اللي تبيه، وافتحه على الشاشة من جوالك.</p>
@@ -224,6 +237,6 @@
 </section>
 
 <div class="toast" id="toast" role="status"></div>
-<script type="module" src="assets/edit.js?v=20261216-125029"></script>
+<script type="module" src="assets/edit.js?v=20261217-125233"></script>
 </body>
 </html>

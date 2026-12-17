@@ -160,6 +160,13 @@ textarea.in{resize:vertical;min-height:84px;line-height:1.7}
 .locked h1{font-family:var(--display);font-size:22px;color:var(--ink);margin:16px 0 8px}
 .locked p{color:var(--text-2);margin:0}
 
+/* «شاشة اللابتوب» */
+.castnote{margin:12px 0 0;font-size:15px;line-height:1.75;color:var(--text)}
+#castPhone .ghost{margin-top:12px}
+#castStop{margin-top:16px}
+.castlive{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:var(--ok)}
+.castlive::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok)}
+
 /* round 3 */
 .qnow{background:var(--paper);border-radius:14px;padding:10px 14px 12px;margin:0 0 14px}
 .qnow span{display:block;font-size:12px;font-weight:600;line-height:1.6;color:var(--text-3)}

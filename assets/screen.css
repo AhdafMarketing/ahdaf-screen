@@ -257,7 +257,7 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 #eomMsg{margin:0;font-size:46px;font-weight:500;line-height:1.75;color:var(--sub);max-width:1040px;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;padding:.06em 0 .22em}
 .eomp-mark{position:absolute;left:-130px;bottom:-170px;width:760px;opacity:.05;pointer-events:none}
-#eomBack,#attBack,#fixBack{bottom:24px}
+#eomBack,#attBack,#fixBack,#castBack{bottom:24px}
 
 /* «المرفق» page: the photo keeps its own shape (sized in screen.js), title and words beside it */
 .attp-in{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr;gap:110px;align-items:center}
@@ -268,12 +268,12 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 #attPage.vid{padding:0;background:#000;animation:none}
 #attPage.vid>:not(#attVid):not(.switch){display:none}
 #attPage.vid #attVid{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#fixPage .switch,#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
+#fixPage .switch,#castPage .switch,#attPage.vid .switch,#attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.62);border-color:rgba(255,255,255,.22);color:#fff;
   opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s,background .2s,color .2s}
-#fixPage.ctl .switch,#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
+#fixPage.ctl .switch,#castPage.ctl .switch,#attPage.vid.ctl .switch,#attPage.doc.ctl .switch,#attPage.doc.ctl .docnav span{opacity:1;visibility:visible;transition:opacity .2s,background .2s,color .2s}
 #attPage.doc .switch,#attPage.doc .docnav span{background:rgba(10,4,24,.9);border:1.5px solid rgba(255,255,255,.3)}
-#fixPage:not(.ctl),#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
-#fixPage .switch:hover,#fixPage .switch:focus-visible,#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
+#fixPage:not(.ctl),#castPage:not(.ctl),#attPage.vid:not(.ctl),#attPage.doc:not(.ctl){cursor:none}
+#fixPage .switch:hover,#fixPage .switch:focus-visible,#castPage .switch:hover,#castPage .switch:focus-visible,#attPage.vid .switch:hover,#attPage.vid .switch:focus-visible,#attPage.doc .switch:hover,#attPage.doc .switch:focus-visible{background:var(--acc);color:var(--on-acc)}
 /* «المرفق» file: one page picture over the whole screen; the buttons come up for a few seconds like over a video */
 #docBox,#attSite{display:none;position:absolute;inset:0;overflow:hidden}
 #attPage.doc,#attPage.link{padding:0;background:#0B0320;animation:none}
@@ -308,6 +308,10 @@ html[data-theme=light] .on-sched{--card:rgba(255,255,255,.84);--sw-bg:rgba(255,2
 .attp-ph img{display:block;border-radius:40px;border:10px solid var(--acc);box-shadow:0 0 0 24px var(--chip);background:var(--ink);object-fit:cover}
 #attTi{margin:0;font-family:var(--display);font-weight:700;font-size:120px;line-height:1.45;padding:0 0 .14em;color:var(--text);max-width:100%;overflow-wrap:anywhere;text-wrap:balance}
 #attMsg{margin:0;font-size:46px;font-weight:500;line-height:1.75;color:var(--sub);max-width:1040px;overflow-wrap:anywhere;padding:.06em 0 .22em}
+/* «شاشة اللابتوب»: the laptop's screen over everything, nothing on top of it but «رجوع» and the sound button for a few seconds */
+#castPage{position:absolute;inset:0;overflow:hidden;background:#0B0320}
+#castVid{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;opacity:0}
+#castPage.live #castVid{opacity:1}
 /* pairing */
 #pair{position:absolute;inset:0;display:grid;grid-template-columns:1fr 520px;gap:80px;align-items:center;padding:100px 140px}
 #pair img.logo{height:70px}
