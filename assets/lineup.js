@@ -1,8 +1,8 @@
 // «تشكيلة أهداف»: the team in its 4-3-2-1 on a purple pitch, with the time as the match clock and the date as the score.
 // The people (pictures, names, titles) come from assets/lineup/people.bin. This site is public, so that file is locked
 // (AES-GCM) with a key made from the board's own address: only a screen opened with the TV link can show them.
-import { now, D, weekday, hijriParts, gregParts, clock } from './common.js?v=20261217-125233';
-const FILE = 'assets/lineup/people.bin?v=20261217-125233';
+import { now, D, weekday, hijriParts, gregParts, clock } from './common.js?v=20261217-141113';
+const FILE = 'assets/lineup/people.bin?v=20261217-141113';
 
 // the order of people.bin: goalkeeper, the four, the three, the two, the striker, then the three behind the line
 const SPOTS = [[160, 446], [458, 98], [458, 330], [458, 562], [458, 794], [790, 160], [790, 446], [790, 732], [1120, 290], [1120, 602], [1450, 446],

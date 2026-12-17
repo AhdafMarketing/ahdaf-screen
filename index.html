@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/favicon-32.png">
 <link rel="preload" href="assets/saudi-bold.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/thmanyah-bold.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="assets/screen.css?v=20261217-125233">
+<link rel="stylesheet" href="assets/screen.css?v=20261217-141113">
 </head>
 <body>
 <div id="stage">
@@ -88,7 +88,7 @@
   </section>
 
   <section id="fixPage" hidden>
-    <img class="lu-pitch" src="assets/lineup/pitch.webp?v=20261217-125233" alt=""><i class="lu-sweep"></i>
+    <img class="lu-pitch" src="assets/lineup/pitch.webp?v=20261217-141113" alt=""><i class="lu-sweep"></i>
     <svg class="lu-lines" viewBox="0 0 1920 1080" fill="none" stroke="#fff"></svg>
     <i class="lu-net"></i><i class="lu-light"></i>
     <div class="lu-team"></div>
@@ -108,7 +108,7 @@
 
   <section id="castPage" hidden><!-- the laptop's screen, live (cast.js) -->
     <div class="site-wait"><img src="assets/mark-white.svg" alt=""><b>شاشة اللابتوب</b><span>لحظة وتطلع…</span></div>
-    <video id="castVid" playsinline></video>
+    <video id="castVid" muted playsinline></video><audio id="castAud"></audio>
     <button class="switch" id="castBack" type="button"></button>
     <button class="switch snd" id="castSnd" type="button" hidden></button>
   </section>
@@ -130,6 +130,6 @@
 </div>
 <script src="assets/qrcode.min.js"></script>
 <script src="assets/peerjs.min.js"></script>
-<script type="module" src="assets/screen.js?v=20261217-125233"></script>
+<script type="module" src="assets/screen.js?v=20261217-141113"></script>
 </body>
 </html>

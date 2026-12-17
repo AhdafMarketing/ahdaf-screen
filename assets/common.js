@@ -3,7 +3,7 @@
 // private key, so only it can publish; the screen only verifies and shows. ntfy keeps a message
 // about 12 hours, so whoever is open re-publishes the same signed message before it runs out.
 
-import { QUOTES, QUOTES_START } from './quotes.js?v=20261217-125233';
+import { QUOTES, QUOTES_START } from './quotes.js?v=20261217-141113';
 
 export const TZ = 'Asia/Riyadh';
 export const NTFY = 'https://ntfy.sh';

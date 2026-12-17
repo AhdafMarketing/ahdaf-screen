@@ -1,8 +1,8 @@
 import { Store, ls, esc, okTopic, now, addDays, toMin, clock, fmtT, weekday, dayMonth, fullDate, hijri, dayLabel,
   durText, countText, endMin, byTime, typeOf, typeName, pairListen, DEPS, depName, isTask, isSched, taskVisible, taskText, eomPhoto, eomText, attPhoto, attText, quoteOf, themeNow,
-  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js?v=20261217-125233';
-import { lineupPage } from './lineup.js?v=20261217-125233';
-import { castView } from './cast.js?v=20261217-125233';
+  verify, attVideo, attPick, attPhotos, fileHashes, fileOf, fileIn, PICS, PIC_SECS, picStep, freshPos, videoDB, videoPeerId, VSLOTS, PAGES_MT, readPages, pagePic, docStep, SITE_ZOOM, sha256hex, reach, pushVideo, mediaToken, mediaGet } from './common.js?v=20261217-141113';
+import { lineupPage } from './lineup.js?v=20261217-141113';
+import { castView } from './cast.js?v=20261217-141113';
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -574,7 +574,7 @@ async function loadLineup() {
 
 /* ---------- «شاشة اللابتوب»: live from a laptop that has the panel open (cast.js) ---------- */
 const castConns = new Set();
-const cast = castView({ video: $('castVid'), box: $('castPage'), snd: $('castSnd'), open: openCast, close: leaveCast, note: (s) => note(s),
+const cast = castView({ video: $('castVid'), audio: $('castAud'), box: $('castPage'), snd: $('castSnd'), open: openCast, close: leaveCast, note: (s) => note(s),
   label: (muted) => (muted ? `${ICON.mute}<span>شغّل الصوت</span>` : `${ICON.snd}<span>اكتم الصوت</span>`) });
 
 /* ---------- the phone as a remote (signed item «attr», straight from the phone or over ntfy) ---------- */
@@ -786,7 +786,7 @@ async function diag() {
   let est = null, saved = null;
   try { est = await navigator.storage.estimate(); } catch {}
   try { saved = want ? !!(await vdb.get(want.hs)) : null; } catch {}
-  return { t: 'diag', ver: 12, cast: cast.info(), doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, lineup: { ready: lineup.ready, people: lineup.people, fps: lineup.fps }, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
+  return { t: 'diag', ver: 13, cast: cast.info(), doc: doc && { hs: doc.hs.slice(0, 8), n: doc.pt.length, from: doc.from }, pics: [attPhotos(store).length, picOk.size, picMem.size], pick: attPick(store)?.r.slice(0, 8), pos, site: site && site.u, lineup: { ready: lineup.ready, people: lineup.people, fps: lineup.fps }, remotes: remotes.size, ua: navigator.userAgent, up: Math.round(performance.now() / 1000), page, saved,
     vid: vid && { hs: vid.hs.slice(0, 8), from: vid.from }, want: want && want.hs.slice(0, 8),
     el: { t: +v.currentTime.toFixed(1), dur: +(v.duration || 0).toFixed(1), paused: v.paused, err: v.error && v.error.code, rs: v.readyState, ns: v.networkState, size: v.videoWidth + 'x' + v.videoHeight, muted: v.muted },
     est: est && { usedMB: Math.round(est.usage / 1e6), quotaMB: Math.round(est.quota / 1e6) },
